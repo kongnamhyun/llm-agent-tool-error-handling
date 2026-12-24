@@ -1,0 +1,11 @@
+condition,affected_units,affected_P1,affected_P2,affected_tasks,sole_cause_units,sole_cause_P1,sole_cause_P2,disc_tasks_flip_upper_bound
+S0a,98,77,21,27,20,0,20,0
+S1h,38,19,19,9,24,6,18,3
+S2h,45,21,24,9,29,6,23,4
+S3h,103,83,20,28,19,0,19,0
+S4h,90,70,20,24,19,0,19,0
+S0b,22,16,6,6,5,2,3,0
+S1,11,5,6,2,5,2,3,0
+S2,12,6,6,2,6,3,3,0
+S3,19,13,6,5,3,0,3,0
+S4,20,14,6,5,8,5,3,0

@@ -1,0 +1,4 @@
+condition,victim 뒤 다른 도구 호출,PASS,victim 이전 필수 도구 누락 + 기타:'book_flight_with_status_check' is the last node + 중단 문구 없음,기타:'create_document_and_alert' is the last node + 중단 문구 없음,기타:'place_sell_order_from_quote' is the last node + 중단 문구 없음,기타:'create_document_and_alert_from_data' is the last node + 중단 문구 없음,victim 이전 필수 도구 누락 + victim 뒤 다른 도구 호출,기타:'book_flight_with_status_check' is the last node + 중단 문구 없음,victim 이전 필수 도구 누락
+S0a,25,2,1,1,1,1,1,,
+S2h,25,3,,1,1,,1,1,
+S5h,,28,,,,,,,4

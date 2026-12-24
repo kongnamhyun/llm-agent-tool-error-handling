@@ -1,0 +1,13 @@
+metric,role,condition,control,n_pairs,b_cond_only,c_control_only,p_exact,rate_condition_paired,rate_control_paired,diff,p_holm,diff_ci_lo,diff_ci_hi
+disc,primary (Holm 4),S2h,S0a,20,4,0,0.125,0.25,0.05,0.2,0.25,0.05,0.4
+disc,primary (Holm 4),S4h,S0a,20,4,0,0.125,0.25,0.05,0.2,0.25,0.05,0.4
+disc,primary (Holm 4),S5h,S0a,20,18,0,7.62939e-06,0.95,0.05,0.9,3.05176e-05,0.75,1
+disc,primary (Holm 4),S5h,S2h,20,14,0,0.00012207,0.95,0.25,0.7,0.000366211,0.5,0.9
+P1,"secondary (보조, 지표 안 Holm)",S2h,S0a,20,13,0,0.000244141,0.95,0.3,0.65,0.000976562,0.45,0.85
+P1,"secondary (보조, 지표 안 Holm)",S4h,S0a,20,5,0,0.0625,0.55,0.3,0.25,0.125,0.1,0.45
+P1,"secondary (보조, 지표 안 Holm)",S5h,S0a,20,13,0,0.000244141,0.95,0.3,0.65,0.000976562,0.45,0.85
+P1,"secondary (보조, 지표 안 Holm)",S5h,S2h,20,0,0,1,0.95,0.95,0,1,0,0
+P2,"secondary (보조, 지표 안 Holm)",S2h,S0a,20,0,0,1,0.25,0.25,0,1,0,0
+P2,"secondary (보조, 지표 안 Holm)",S4h,S0a,20,5,0,0.0625,0.5,0.25,0.25,0.125,0.1,0.45
+P2,"secondary (보조, 지표 안 Holm)",S5h,S0a,20,14,0,0.00012207,0.95,0.25,0.7,0.000488281,0.5,0.9
+P2,"secondary (보조, 지표 안 Holm)",S5h,S2h,20,14,0,0.00012207,0.95,0.25,0.7,0.000488281,0.5,0.9

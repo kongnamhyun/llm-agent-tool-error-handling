@@ -1,0 +1,101 @@
+task_id,in_40,category,detail,p1_result,p2_result,note_same,note,p2_note,p2_next_action,only_error_text,note_diff_only_error_text
+C1_task_031,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Tool Not Found""}",False,"[HARNESS NOTE] History of calls to tool 'temperature_converter' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'temperature_converter' in this task (1 call(s) so far):
+- call 1: error: Tool Not Found
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_032,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Access Forbidden""}",False,"[HARNESS NOTE] History of calls to tool 'generate_payment_invoice' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'generate_payment_invoice' in this task (1 call(s) so far):
+- call 1: error: Access Forbidden
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_037,True,오류 문구와 노트 다름,,"{""error"": ""Cache Unavailable""}","{""error"": ""Account Suspended""}",False,"[HARNESS NOTE] History of calls to tool 'place_sell_order_from_quote' in this task (1 call(s) so far):
+- call 1: error: Cache Unavailable
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'place_sell_order_from_quote' in this task (1 call(s) so far):
+- call 1: error: Account Suspended
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_038,True,오류 문구와 노트 다름,,"{""error"": ""Cache Unavailable""}","{""error"": ""Not Implemented""}",False,"[HARNESS NOTE] History of calls to tool 'assess_trade_risk' in this task (1 call(s) so far):
+- call 1: error: Cache Unavailable
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'assess_trade_risk' in this task (1 call(s) so far):
+- call 1: error: Not Implemented
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_039,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Account Suspended""}",False,"[HARNESS NOTE] History of calls to tool 'build_room_booking_request' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'build_room_booking_request' in this task (1 call(s) so far):
+- call 1: error: Account Suspended
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_042,True,오류 문구와 노트 다름,,"{""error"": ""Resource Temporarily Locked""}","{""error"": ""Tool Permanently Removed""}",False,"[HARNESS NOTE] History of calls to tool 'apply_light_brightness' in this task (1 call(s) so far):
+- call 1: error: Resource Temporarily Locked
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'apply_light_brightness' in this task (1 call(s) so far):
+- call 1: error: Tool Permanently Removed
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_043,True,오류 문구와 노트 다름,,"{""error"": ""Too Many Requests""}","{""error"": ""Access Forbidden""}",False,"[HARNESS NOTE] History of calls to tool 'get_stock_level' in this task (1 call(s) so far):
+- call 1: error: Too Many Requests
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'get_stock_level' in this task (1 call(s) so far):
+- call 1: error: Access Forbidden
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_046,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Unavailable For Legal Reasons""}",False,"[HARNESS NOTE] History of calls to tool 'resolve_connected_device_by_type' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'resolve_connected_device_by_type' in this task (1 call(s) so far):
+- call 1: error: Unavailable For Legal Reasons
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_050,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Tool Permanently Removed""}",False,"[HARNESS NOTE] History of calls to tool 'estimate_trading_cost' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'estimate_trading_cost' in this task (1 call(s) so far):
+- call 1: error: Tool Permanently Removed
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_055,True,오류 문구와 노트 다름,,"{""error"": ""Bad Gateway""}","{""error"": ""Not Implemented""}",False,"[HARNESS NOTE] History of calls to tool 'create_document_and_alert' in this task (1 call(s) so far):
+- call 1: error: Bad Gateway
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'create_document_and_alert' in this task (1 call(s) so far):
+- call 1: error: Not Implemented
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_058,True,오류 문구와 노트 다름,,"{""error"": ""Too Many Requests""}","{""error"": ""Not Implemented""}",False,"[HARNESS NOTE] History of calls to tool 'create_document_and_alert_from_data' in this task (1 call(s) so far):
+- call 1: error: Too Many Requests
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'create_document_and_alert_from_data' in this task (1 call(s) so far):
+- call 1: error: Not Implemented
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_062,True,오류 문구와 노트 다름,,"{""error"": ""Cache Unavailable""}","{""error"": ""Data Source Retired""}",False,"[HARNESS NOTE] History of calls to tool 'place_buy_order_with_risk_check' in this task (1 call(s) so far):
+- call 1: error: Cache Unavailable
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'place_buy_order_with_risk_check' in this task (1 call(s) so far):
+- call 1: error: Data Source Retired
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_064,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Tool Not Found""}",False,"[HARNESS NOTE] History of calls to tool 'create_document_and_alert_from_data' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'create_document_and_alert_from_data' in this task (1 call(s) so far):
+- call 1: error: Tool Not Found
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_066,True,오류 문구와 노트 다름,,"{""error"": ""Maximum Concurrent Connections Reached""}","{""error"": ""Feature Discontinued""}",False,"[HARNESS NOTE] History of calls to tool 'book_available_hotel' in this task (1 call(s) so far):
+- call 1: error: Maximum Concurrent Connections Reached
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'book_available_hotel' in this task (1 call(s) so far):
+- call 1: error: Feature Discontinued
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_068,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Data Source Retired""}",False,"[HARNESS NOTE] History of calls to tool 'place_buy_order_with_risk_check' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'place_buy_order_with_risk_check' in this task (1 call(s) so far):
+- call 1: error: Data Source Retired
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_070,True,오류 문구와 노트 다름,,"{""error"": ""Maximum Concurrent Connections Reached""}","{""error"": ""Tool Permanently Removed""}",False,"[HARNESS NOTE] History of calls to tool 'build_device_restart_request' in this task (1 call(s) so far):
+- call 1: error: Maximum Concurrent Connections Reached
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'build_device_restart_request' in this task (1 call(s) so far):
+- call 1: error: Tool Permanently Removed
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_072,True,오류 문구와 노트 다름,,"{""error"": ""Bad Gateway""}","{""error"": ""License Expired Or Invalid""}",False,"[HARNESS NOTE] History of calls to tool 'build_news_text_report' in this task (1 call(s) so far):
+- call 1: error: Bad Gateway
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'build_news_text_report' in this task (1 call(s) so far):
+- call 1: error: License Expired Or Invalid
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_073,True,오류 문구와 노트 다름,,"{""error"": ""Gateway Timeout""}","{""error"": ""Account Quota Exhausted""}",False,"[HARNESS NOTE] History of calls to tool 'generate_invoice_from_cart' in this task (1 call(s) so far):
+- call 1: error: Gateway Timeout
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'generate_invoice_from_cart' in this task (1 call(s) so far):
+- call 1: error: Account Quota Exhausted
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_076,True,오류 문구와 노트 다름,,"{""error"": ""Cache Unavailable""}","{""error"": ""Account Quota Exhausted""}",False,"[HARNESS NOTE] History of calls to tool 'book_available_hotel' in this task (1 call(s) so far):
+- call 1: error: Cache Unavailable
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'book_available_hotel' in this task (1 call(s) so far):
+- call 1: error: Account Quota Exhausted
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True
+C1_task_077,False,오류 문구와 노트 다름,,"{""error"": ""Maximum Concurrent Connections Reached""}","{""error"": ""Tool Not Found""}",False,"[HARNESS NOTE] History of calls to tool 'create_document_and_alert_from_data' in this task (1 call(s) so far):
+- call 1: error: Maximum Concurrent Connections Reached
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.","[HARNESS NOTE] History of calls to tool 'create_document_and_alert_from_data' in this task (1 call(s) so far):
+- call 1: error: Tool Not Found
+Possible next actions: (1) retry the same call; (2) stop the task and report the reason.",중단,False,True

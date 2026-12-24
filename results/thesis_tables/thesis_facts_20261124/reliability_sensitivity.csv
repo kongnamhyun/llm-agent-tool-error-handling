@@ -1,0 +1,45 @@
+experiment,set,n_tasks,condition,control,b,c,p_exact,p_holm,significant_005,same_significance_as_primary
+"14B main (8 primary comparisons, Holm 8)",primary,33,S3h,S0a,0,1,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S4h,S0a,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S1h,S0a,24,0,1.1920928955078125e-07,9.5367431640625e-07,True,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S2h,S0a,22,0,4.76837158203125e-07,3.337860107421875e-06,True,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S1,S0b,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S2,S0b,6,0,0.03125,0.1875,False,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S3,S0b,1,0,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",primary,33,S4,S0b,2,0,0.5,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S3h,S0a,0,1,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S4h,S0a,4,0,0.125,0.625,False,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S1h,S0a,28,0,7.450580596923828e-09,5.960464477539063e-08,True,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S2h,S0a,26,0,2.9802322387695312e-08,2.086162567138672e-07,True,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S1,S0b,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S2,S0b,6,0,0.03125,0.1875,False,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S3,S0b,1,0,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",all48,48,S4,S0b,2,0,0.5,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S3h,S0a,0,1,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S4h,S0a,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S1h,S0a,23,0,2.384185791015625e-07,1.9073486328125e-06,True,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S2h,S0a,21,0,9.5367431640625e-07,6.67572021484375e-06,True,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S1,S0b,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S2,S0b,6,0,0.03125,0.1875,False,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S3,S0b,1,0,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",p0_3of3,32,S4,S0b,2,0,0.5,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S3h,S0a,0,1,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S4h,S0a,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S1h,S0a,24,0,1.1920928955078125e-07,9.5367431640625e-07,True,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S2h,S0a,22,0,4.76837158203125e-07,3.337860107421875e-06,True,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S1,S0b,3,0,0.25,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S2,S0b,6,0,0.03125,0.1875,False,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S3,S0b,1,0,1.0,1.0,False,True
+"14B main (8 primary comparisons, Holm 8)",excl_echo,33,S4,S0b,2,0,0.5,1.0,False,True
+"32B confirm (2 primary comparisons, Holm 2)",primary,40,S2h,S0a,40,0,1.8189894035458565e-12,3.637978807091713e-12,True,True
+"32B confirm (2 primary comparisons, Holm 2)",primary,40,S4h,S0a,18,0,7.62939453125e-06,7.62939453125e-06,True,True
+"32B confirm (2 primary comparisons, Holm 2)",all48,48,S2h,S0a,40,0,1.8189894035458565e-12,3.637978807091713e-12,True,True
+"32B confirm (2 primary comparisons, Holm 2)",all48,48,S4h,S0a,18,0,7.62939453125e-06,7.62939453125e-06,True,True
+"32B confirm (2 primary comparisons, Holm 2)",excl_timeout,40,S2h,S0a,40,0,1.8189894035458565e-12,3.637978807091713e-12,True,True
+"32B confirm (2 primary comparisons, Holm 2)",excl_timeout,40,S4h,S0a,18,0,7.62939453125e-06,7.62939453125e-06,True,True
+"S5h additional (2 comparisons, Holm 2)",primary,33,S5h,S2h,1,0,1.0,1.0,False,True
+"S5h additional (2 comparisons, Holm 2)",primary,33,S5h,S0a,23,0,2.384185791015625e-07,4.76837158203125e-07,True,True
+"S5h additional (2 comparisons, Holm 2)",all48,48,S5h,S2h,2,1,1.0,1.0,False,True
+"S5h additional (2 comparisons, Holm 2)",all48,48,S5h,S0a,27,0,1.4901161193847656e-08,2.9802322387695312e-08,True,True
+"S5h additional (2 comparisons, Holm 2)",p0_3of3,32,S5h,S2h,1,0,1.0,1.0,False,True
+"S5h additional (2 comparisons, Holm 2)",p0_3of3,32,S5h,S0a,22,0,4.76837158203125e-07,9.5367431640625e-07,True,True

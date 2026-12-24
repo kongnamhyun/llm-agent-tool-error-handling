@@ -1,0 +1,4 @@
+condition,task_set,unit,P1_PASS_k,P1_PASS_n,P1_PASS_rate,P1_PASS_bootstrap_lo,P1_PASS_bootstrap_hi,P1_PASS_wilson_lo,P1_PASS_wilson_hi,P2_PASS_k,P2_PASS_n,P2_PASS_rate,P2_PASS_bootstrap_lo,P2_PASS_bootstrap_hi,P2_PASS_wilson_lo,P2_PASS_wilson_hi,disc_k,disc_n,disc_rate,disc_bootstrap_lo,disc_bootstrap_hi,disc_wilson_lo,disc_wilson_hi
+S0a,40,rep1 1회,0,40,0,0,0,0,0.0876216,40,40,1,1,1,0.912378,1,0,40,0,0,0,0,0.0876216
+S2h,40,rep1 1회,40,40,1,1,1,0.912378,1,40,40,1,1,1,0.912378,1,40,40,1,1,1,0.912378,1
+S4h,40,rep1 1회,18,40,0.45,0.3,0.6,0.307053,0.601709,40,40,1,1,1,0.912378,1,18,40,0.45,0.3,0.6,0.307053,0.601709

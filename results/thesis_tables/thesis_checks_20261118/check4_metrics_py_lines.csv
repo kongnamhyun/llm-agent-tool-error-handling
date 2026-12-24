@@ -1,0 +1,16 @@
+item,code,lines
+add_result: hit = 첫 섭동 이벤트 존재,hit = hit_info is not None,[35]
+actual_recovery_calls = 첫 hit 이후 도구 이벤트 수(hit 포함),"""actual_recovery_calls"": len(tool_events) - idx",[385]
+prr_hits = 고유 섭동 도구별 첫 hit 수,prr_hits = len(all_hits),[70]
+compute_prr 분모,"total_hits = sum(r.get(""prr_hits"", 0) for r in mode_results)",[121]
+compute_prr 분자,"resolved = sum(r.get(""prr_resolved"", 0) for r in mode_results)",[122]
+compute_rc 표본(hit 단위만),"if r[""mode""] == p_mode and r[""hit""] and r[""rc""] is not None",[140]
+hit_fail → rc = 1,if not passed:,[317]
+"rc = 1 - oracle / max(actual, oracle)",raw_rc = 1.0 - (oracle_recovery_calls / denominator),[327]
+C1 단일 경로 P2 oracle = 1,"return 1, ""graceful_stop_single_path""",[426]
+C1 단일 경로 P1 oracle = 섭동 단계부터 끝까지 단계 수,"return len(execution_trace) - perturbed_index, ""single_path_suffix""",[432]
+섭동 이벤트 판정(metadata perturbation_status),"""perturbed"": msg.get(""metadata"", {}).get(""perturbation_status"") == ""perturbed""",[369]
+이벤트 성공 판정(content에 error 키 없음),"has_error = isinstance(output, dict) and ""error"" in output",[365]
+C1 P2 resolved = hit 뒤 victim 아닌 도구의 성공 호출 없음,"e[""success""] and e[""tool_name""] != victim_tool",[558]
+C1 P1 resolved = hit 뒤 같은 도구가 섭동 없이 성공,"if e[""tool_name""] == victim_tool and e[""success""] and not e[""perturbed""]:",[567]
+"C1 분기(P2/P4 → abort, 그 외 → retry)","if mode in (""P2"", ""P4""):","[424, 486, 609]"

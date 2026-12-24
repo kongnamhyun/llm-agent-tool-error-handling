@@ -1,0 +1,7 @@
+metric,role,condition,control,n_pairs,b_cond_only,c_control_only,p_exact,rate_condition_paired,rate_control_paired,diff,p_holm,diff_ci_lo,diff_ci_hi
+disc,primary,S2h,S0a,26,3,0,0.25,0.115385,0,0.115385,0.5,0,0.230769
+disc,primary,S4h,S0a,26,2,0,0.5,0.0769231,0,0.0769231,0.5,0,0.192308
+P1,secondary,S2h,S0a,26,24,0,1.19209e-07,0.961538,0.0384615,0.923077,2.38419e-07,0.807692,1
+P1,secondary,S4h,S0a,26,22,0,4.76837e-07,0.884615,0.0384615,0.846154,4.76837e-07,0.692308,0.961538
+P2,secondary,S2h,S0a,26,1,0,1,0.115385,0.0769231,0.0384615,1,0,0.115385
+P2,secondary,S4h,S0a,26,1,1,1,0.0769231,0.0769231,0,1,-0.115385,0.115385

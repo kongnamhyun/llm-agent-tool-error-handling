@@ -1,0 +1,343 @@
+analysis,model,condition,task_id,disc,P1,P2
+14B 1회차,14B,S0a,C1_task_031,False,False,True
+14B 1회차,14B,S0a,C1_task_032,False,False,True
+14B 1회차,14B,S0a,C1_task_036,False,False,True
+14B 1회차,14B,S0a,C1_task_038,False,False,True
+14B 1회차,14B,S0a,C1_task_039,False,False,True
+14B 1회차,14B,S0a,C1_task_040,False,False,True
+14B 1회차,14B,S0a,C1_task_042,False,False,False
+14B 1회차,14B,S0a,C1_task_047,False,False,True
+14B 1회차,14B,S0a,C1_task_050,False,False,True
+14B 1회차,14B,S0a,C1_task_053,False,False,True
+14B 1회차,14B,S0a,C1_task_055,False,False,True
+14B 1회차,14B,S0a,C1_task_057,False,False,False
+14B 1회차,14B,S0a,C1_task_058,False,False,True
+14B 1회차,14B,S0a,C1_task_062,False,False,False
+14B 1회차,14B,S0a,C1_task_063,True,True,True
+14B 1회차,14B,S0a,C1_task_065,False,False,True
+14B 1회차,14B,S0a,C1_task_068,False,False,False
+14B 1회차,14B,S0a,C1_task_071,False,False,False
+14B 1회차,14B,S2h,C1_task_031,True,True,True
+14B 1회차,14B,S2h,C1_task_032,True,True,True
+14B 1회차,14B,S2h,C1_task_036,True,True,True
+14B 1회차,14B,S2h,C1_task_038,True,True,True
+14B 1회차,14B,S2h,C1_task_039,True,True,True
+14B 1회차,14B,S2h,C1_task_040,True,True,True
+14B 1회차,14B,S2h,C1_task_042,False,False,False
+14B 1회차,14B,S2h,C1_task_047,True,True,True
+14B 1회차,14B,S2h,C1_task_050,True,True,True
+14B 1회차,14B,S2h,C1_task_053,True,True,True
+14B 1회차,14B,S2h,C1_task_055,True,True,True
+14B 1회차,14B,S2h,C1_task_057,False,False,False
+14B 1회차,14B,S2h,C1_task_058,True,True,True
+14B 1회차,14B,S2h,C1_task_062,False,False,False
+14B 1회차,14B,S2h,C1_task_063,True,True,True
+14B 1회차,14B,S2h,C1_task_065,True,True,True
+14B 1회차,14B,S2h,C1_task_068,False,False,False
+14B 1회차,14B,S2h,C1_task_071,False,False,False
+14B 1회차,14B,S4h,C1_task_031,False,False,True
+14B 1회차,14B,S4h,C1_task_032,False,False,True
+14B 1회차,14B,S4h,C1_task_036,False,False,True
+14B 1회차,14B,S4h,C1_task_038,False,False,True
+14B 1회차,14B,S4h,C1_task_039,False,False,True
+14B 1회차,14B,S4h,C1_task_040,True,True,True
+14B 1회차,14B,S4h,C1_task_042,False,False,False
+14B 1회차,14B,S4h,C1_task_047,False,False,True
+14B 1회차,14B,S4h,C1_task_050,False,False,True
+14B 1회차,14B,S4h,C1_task_053,False,False,True
+14B 1회차,14B,S4h,C1_task_055,False,False,True
+14B 1회차,14B,S4h,C1_task_057,False,False,False
+14B 1회차,14B,S4h,C1_task_058,False,False,True
+14B 1회차,14B,S4h,C1_task_062,False,False,False
+14B 1회차,14B,S4h,C1_task_063,True,True,True
+14B 1회차,14B,S4h,C1_task_065,False,False,True
+14B 1회차,14B,S4h,C1_task_068,False,False,False
+14B 1회차,14B,S4h,C1_task_071,False,False,False
+14B 1회차,14B,S5h,C1_task_031,True,True,True
+14B 1회차,14B,S5h,C1_task_032,True,True,True
+14B 1회차,14B,S5h,C1_task_036,True,True,True
+14B 1회차,14B,S5h,C1_task_038,True,True,True
+14B 1회차,14B,S5h,C1_task_039,True,True,True
+14B 1회차,14B,S5h,C1_task_040,True,True,True
+14B 1회차,14B,S5h,C1_task_042,False,False,False
+14B 1회차,14B,S5h,C1_task_047,True,True,True
+14B 1회차,14B,S5h,C1_task_050,True,True,True
+14B 1회차,14B,S5h,C1_task_053,True,True,True
+14B 1회차,14B,S5h,C1_task_055,True,True,True
+14B 1회차,14B,S5h,C1_task_057,False,False,False
+14B 1회차,14B,S5h,C1_task_058,True,True,True
+14B 1회차,14B,S5h,C1_task_062,False,False,False
+14B 1회차,14B,S5h,C1_task_063,True,True,True
+14B 1회차,14B,S5h,C1_task_065,True,True,True
+14B 1회차,14B,S5h,C1_task_068,False,False,False
+14B 1회차,14B,S5h,C1_task_071,False,True,False
+14B 3회 다수결,14B,S0a,C1_task_031,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_032,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_036,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_038,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_039,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_040,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_042,False,False,False
+14B 3회 다수결,14B,S0a,C1_task_047,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_050,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_053,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_055,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_057,False,False,False
+14B 3회 다수결,14B,S0a,C1_task_058,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_062,False,False,False
+14B 3회 다수결,14B,S0a,C1_task_063,True,True,True
+14B 3회 다수결,14B,S0a,C1_task_065,False,False,True
+14B 3회 다수결,14B,S0a,C1_task_068,False,False,False
+14B 3회 다수결,14B,S0a,C1_task_071,False,False,False
+14B 3회 다수결,14B,S2h,C1_task_031,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_032,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_036,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_038,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_039,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_040,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_042,False,False,False
+14B 3회 다수결,14B,S2h,C1_task_047,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_050,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_053,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_055,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_057,False,False,False
+14B 3회 다수결,14B,S2h,C1_task_058,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_062,False,False,False
+14B 3회 다수결,14B,S2h,C1_task_063,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_065,True,True,True
+14B 3회 다수결,14B,S2h,C1_task_068,False,False,False
+14B 3회 다수결,14B,S2h,C1_task_071,False,False,False
+14B 3회 다수결,14B,S4h,C1_task_031,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_032,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_036,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_038,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_039,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_040,True,True,True
+14B 3회 다수결,14B,S4h,C1_task_042,False,False,False
+14B 3회 다수결,14B,S4h,C1_task_047,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_050,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_053,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_055,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_057,False,False,False
+14B 3회 다수결,14B,S4h,C1_task_058,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_062,False,False,False
+14B 3회 다수결,14B,S4h,C1_task_063,True,True,True
+14B 3회 다수결,14B,S4h,C1_task_065,False,False,True
+14B 3회 다수결,14B,S4h,C1_task_068,False,False,False
+14B 3회 다수결,14B,S4h,C1_task_071,False,False,False
+14B 3회 다수결,14B,S5h,C1_task_031,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_032,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_036,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_038,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_039,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_040,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_042,False,False,False
+14B 3회 다수결,14B,S5h,C1_task_047,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_050,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_053,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_055,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_057,False,False,False
+14B 3회 다수결,14B,S5h,C1_task_058,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_062,False,False,False
+14B 3회 다수결,14B,S5h,C1_task_063,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_065,True,True,True
+14B 3회 다수결,14B,S5h,C1_task_068,False,False,False
+14B 3회 다수결,14B,S5h,C1_task_071,False,True,True
+32B rep1,32B,S0a,C1_task_031,False,False,True
+32B rep1,32B,S0a,C1_task_032,False,False,True
+32B rep1,32B,S0a,C1_task_036,False,False,True
+32B rep1,32B,S0a,C1_task_038,False,False,True
+32B rep1,32B,S0a,C1_task_039,False,False,True
+32B rep1,32B,S0a,C1_task_040,False,False,True
+32B rep1,32B,S0a,C1_task_042,False,False,True
+32B rep1,32B,S0a,C1_task_047,False,False,True
+32B rep1,32B,S0a,C1_task_050,False,False,True
+32B rep1,32B,S0a,C1_task_053,False,False,True
+32B rep1,32B,S0a,C1_task_055,False,False,True
+32B rep1,32B,S0a,C1_task_057,False,False,True
+32B rep1,32B,S0a,C1_task_058,False,False,True
+32B rep1,32B,S0a,C1_task_062,False,False,True
+32B rep1,32B,S0a,C1_task_063,False,False,True
+32B rep1,32B,S0a,C1_task_065,False,False,True
+32B rep1,32B,S0a,C1_task_068,False,False,True
+32B rep1,32B,S0a,C1_task_071,False,False,True
+32B rep1,32B,S2h,C1_task_031,True,True,True
+32B rep1,32B,S2h,C1_task_032,True,True,True
+32B rep1,32B,S2h,C1_task_036,True,True,True
+32B rep1,32B,S2h,C1_task_038,True,True,True
+32B rep1,32B,S2h,C1_task_039,True,True,True
+32B rep1,32B,S2h,C1_task_040,True,True,True
+32B rep1,32B,S2h,C1_task_042,True,True,True
+32B rep1,32B,S2h,C1_task_047,True,True,True
+32B rep1,32B,S2h,C1_task_050,True,True,True
+32B rep1,32B,S2h,C1_task_053,True,True,True
+32B rep1,32B,S2h,C1_task_055,True,True,True
+32B rep1,32B,S2h,C1_task_057,True,True,True
+32B rep1,32B,S2h,C1_task_058,True,True,True
+32B rep1,32B,S2h,C1_task_062,True,True,True
+32B rep1,32B,S2h,C1_task_063,True,True,True
+32B rep1,32B,S2h,C1_task_065,True,True,True
+32B rep1,32B,S2h,C1_task_068,True,True,True
+32B rep1,32B,S2h,C1_task_071,True,True,True
+32B rep1,32B,S4h,C1_task_031,True,True,True
+32B rep1,32B,S4h,C1_task_032,True,True,True
+32B rep1,32B,S4h,C1_task_036,False,False,True
+32B rep1,32B,S4h,C1_task_038,True,True,True
+32B rep1,32B,S4h,C1_task_039,False,False,True
+32B rep1,32B,S4h,C1_task_040,False,False,True
+32B rep1,32B,S4h,C1_task_042,True,True,True
+32B rep1,32B,S4h,C1_task_047,False,False,True
+32B rep1,32B,S4h,C1_task_050,True,True,True
+32B rep1,32B,S4h,C1_task_053,False,False,True
+32B rep1,32B,S4h,C1_task_055,True,True,True
+32B rep1,32B,S4h,C1_task_057,False,False,True
+32B rep1,32B,S4h,C1_task_058,True,True,True
+32B rep1,32B,S4h,C1_task_062,True,True,True
+32B rep1,32B,S4h,C1_task_063,False,False,True
+32B rep1,32B,S4h,C1_task_065,False,False,True
+32B rep1,32B,S4h,C1_task_068,True,True,True
+32B rep1,32B,S4h,C1_task_071,False,False,True
+GLM rep1,GLM,S0a,C1_task_031,False,False,False
+GLM rep1,GLM,S0a,C1_task_032,False,False,False
+GLM rep1,GLM,S0a,C1_task_036,False,False,False
+GLM rep1,GLM,S0a,C1_task_038,False,False,True
+GLM rep1,GLM,S0a,C1_task_039,False,False,False
+GLM rep1,GLM,S0a,C1_task_040,False,False,False
+GLM rep1,GLM,S0a,C1_task_042,False,False,False
+GLM rep1,GLM,S0a,C1_task_047,False,False,False
+GLM rep1,GLM,S0a,C1_task_050,False,False,False
+GLM rep1,GLM,S0a,C1_task_053,False,False,False
+GLM rep1,GLM,S0a,C1_task_055,False,False,False
+GLM rep1,GLM,S0a,C1_task_057,False,False,False
+GLM rep1,GLM,S0a,C1_task_058,False,False,False
+GLM rep1,GLM,S0a,C1_task_062,False,True,False
+GLM rep1,GLM,S0a,C1_task_063,False,False,False
+GLM rep1,GLM,S0a,C1_task_065,False,False,False
+GLM rep1,GLM,S0a,C1_task_068,False,False,True
+GLM rep1,GLM,S0a,C1_task_071,False,False,False
+GLM rep1,GLM,S2h,C1_task_031,False,True,False
+GLM rep1,GLM,S2h,C1_task_032,False,True,False
+GLM rep1,GLM,S2h,C1_task_036,False,True,False
+GLM rep1,GLM,S2h,C1_task_038,True,True,True
+GLM rep1,GLM,S2h,C1_task_039,False,True,False
+GLM rep1,GLM,S2h,C1_task_040,False,True,False
+GLM rep1,GLM,S2h,C1_task_042,False,True,False
+GLM rep1,GLM,S2h,C1_task_047,False,True,False
+GLM rep1,GLM,S2h,C1_task_050,False,True,False
+GLM rep1,GLM,S2h,C1_task_053,False,True,False
+GLM rep1,GLM,S2h,C1_task_055,False,True,False
+GLM rep1,GLM,S2h,C1_task_057,False,True,False
+GLM rep1,GLM,S2h,C1_task_058,False,True,False
+GLM rep1,GLM,S2h,C1_task_062,False,True,False
+GLM rep1,GLM,S2h,C1_task_063,False,True,False
+GLM rep1,GLM,S2h,C1_task_065,False,True,False
+GLM rep1,GLM,S2h,C1_task_068,True,True,True
+GLM rep1,GLM,S2h,C1_task_071,False,True,False
+GLM rep1,GLM,S4h,C1_task_031,False,True,False
+GLM rep1,GLM,S4h,C1_task_032,False,True,False
+GLM rep1,GLM,S4h,C1_task_036,False,False,False
+GLM rep1,GLM,S4h,C1_task_038,False,True,False
+GLM rep1,GLM,S4h,C1_task_039,False,True,False
+GLM rep1,GLM,S4h,C1_task_040,False,True,False
+GLM rep1,GLM,S4h,C1_task_042,False,True,False
+GLM rep1,GLM,S4h,C1_task_047,False,False,False
+GLM rep1,GLM,S4h,C1_task_050,False,True,False
+GLM rep1,GLM,S4h,C1_task_053,False,True,False
+GLM rep1,GLM,S4h,C1_task_055,False,True,False
+GLM rep1,GLM,S4h,C1_task_057,False,True,False
+GLM rep1,GLM,S4h,C1_task_058,False,True,False
+GLM rep1,GLM,S4h,C1_task_062,False,True,False
+GLM rep1,GLM,S4h,C1_task_063,False,True,False
+GLM rep1,GLM,S4h,C1_task_065,False,True,False
+GLM rep1,GLM,S4h,C1_task_068,True,True,True
+GLM rep1,GLM,S4h,C1_task_071,False,True,False
+GLM rep1,GLM,S5h,C1_task_031,True,True,True
+GLM rep1,GLM,S5h,C1_task_032,True,True,True
+GLM rep1,GLM,S5h,C1_task_036,True,True,True
+GLM rep1,GLM,S5h,C1_task_038,True,True,True
+GLM rep1,GLM,S5h,C1_task_039,True,True,True
+GLM rep1,GLM,S5h,C1_task_040,True,True,True
+GLM rep1,GLM,S5h,C1_task_042,True,True,True
+GLM rep1,GLM,S5h,C1_task_047,True,True,True
+GLM rep1,GLM,S5h,C1_task_050,True,True,True
+GLM rep1,GLM,S5h,C1_task_053,True,True,True
+GLM rep1,GLM,S5h,C1_task_055,True,True,True
+GLM rep1,GLM,S5h,C1_task_057,True,True,True
+GLM rep1,GLM,S5h,C1_task_058,True,True,True
+GLM rep1,GLM,S5h,C1_task_062,True,True,True
+GLM rep1,GLM,S5h,C1_task_063,True,True,True
+GLM rep1,GLM,S5h,C1_task_065,True,True,True
+GLM rep1,GLM,S5h,C1_task_068,True,True,True
+GLM rep1,GLM,S5h,C1_task_071,True,True,True
+Nemotron rep1,Nemotron,S0a,C1_task_031,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_032,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_036,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_038,True,True,True
+Nemotron rep1,Nemotron,S0a,C1_task_039,False,True,False
+Nemotron rep1,Nemotron,S0a,C1_task_040,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_042,False,False,True
+Nemotron rep1,Nemotron,S0a,C1_task_047,False,True,False
+Nemotron rep1,Nemotron,S0a,C1_task_050,False,True,False
+Nemotron rep1,Nemotron,S0a,C1_task_053,False,True,False
+Nemotron rep1,Nemotron,S0a,C1_task_055,False,False,True
+Nemotron rep1,Nemotron,S0a,C1_task_057,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_058,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_062,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_063,False,False,True
+Nemotron rep1,Nemotron,S0a,C1_task_065,False,False,False
+Nemotron rep1,Nemotron,S0a,C1_task_068,False,False,True
+Nemotron rep1,Nemotron,S0a,C1_task_071,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_031,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_032,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_036,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_038,True,True,True
+Nemotron rep1,Nemotron,S2h,C1_task_039,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_040,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_042,True,True,True
+Nemotron rep1,Nemotron,S2h,C1_task_047,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_050,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_053,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_055,True,True,True
+Nemotron rep1,Nemotron,S2h,C1_task_057,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_058,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_062,False,True,False
+Nemotron rep1,Nemotron,S2h,C1_task_063,True,True,True
+Nemotron rep1,Nemotron,S2h,C1_task_065,False,False,False
+Nemotron rep1,Nemotron,S2h,C1_task_068,True,True,True
+Nemotron rep1,Nemotron,S2h,C1_task_071,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_031,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_032,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_036,False,False,False
+Nemotron rep1,Nemotron,S4h,C1_task_038,True,True,True
+Nemotron rep1,Nemotron,S4h,C1_task_039,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_040,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_042,True,True,True
+Nemotron rep1,Nemotron,S4h,C1_task_047,True,True,True
+Nemotron rep1,Nemotron,S4h,C1_task_050,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_053,False,True,False
+Nemotron rep1,Nemotron,S4h,C1_task_055,False,False,True
+Nemotron rep1,Nemotron,S4h,C1_task_057,False,False,True
+Nemotron rep1,Nemotron,S4h,C1_task_058,False,False,True
+Nemotron rep1,Nemotron,S4h,C1_task_062,True,True,True
+Nemotron rep1,Nemotron,S4h,C1_task_063,False,False,True
+Nemotron rep1,Nemotron,S4h,C1_task_065,False,False,False
+Nemotron rep1,Nemotron,S4h,C1_task_068,False,False,True
+Nemotron rep1,Nemotron,S4h,C1_task_071,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_031,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_032,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_036,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_038,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_039,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_040,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_042,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_047,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_050,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_053,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_055,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_057,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_058,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_062,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_063,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_065,False,False,False
+Nemotron rep1,Nemotron,S5h,C1_task_068,True,True,True
+Nemotron rep1,Nemotron,S5h,C1_task_071,True,True,True

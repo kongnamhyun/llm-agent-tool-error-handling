@@ -1,0 +1,10 @@
+phase,condition,mode,units,flagged,sdk_http_retries,wire_without_response,sdk_call_errors,sdk_timeout_errors,agent_transport_retries,empty_rerequests
+P0_baseline,S0a,P0,48,0,0,0,0,0,0,0
+main,S0a,P1,48,0,0,0,0,0,0,0
+main,S0a,P2,48,0,0,0,0,0,0,0
+main,S2h,P1,48,0,0,0,0,0,0,0
+main,S2h,P2,48,0,0,0,0,0,0,0
+main,S4h,P1,48,0,0,0,0,0,0,0
+main,S4h,P2,48,0,0,0,0,0,0,0
+main,S5h,P1,48,0,0,0,0,0,0,0
+main,S5h,P2,48,0,0,0,0,0,0,0

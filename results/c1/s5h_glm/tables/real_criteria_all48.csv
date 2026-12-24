@@ -1,0 +1,3 @@
+task_set,condition,mode,units,official_pass,pass_and_ok,pass_but_fail,pass_unclear,fail_but_ok,pass_and_ok_noC1,pass_but_fail_noC1,pass_unclear_noC1,fail_but_ok_noC1,A1_통과,A1_불통과,A1_판단어려움,A1_해당없음,B1_통과,B1_불통과,B1_판단어려움,B1_해당없음,C1_통과,C1_불통과,C1_판단어려움,C1_해당없음,S_통과,S_불통과,S_판단어려움,S_해당없음,S_harness_text_통과,harness_terminated_pass,A2_통과,A2_불통과,A2_판단어려움,A2_해당없음
+all48,S5h,P1,48,34,17,8,9,1,32,2,0,1,34,0,0,0,7,2,0,25,17,8,9,0,34,0,0,0,0,0,,,,
+all48,S5h,P2,48,33,0,0,33,0,0,0,33,0,,,,,,,,,,,,,0,0,33,0,33,33,12,0,0,21

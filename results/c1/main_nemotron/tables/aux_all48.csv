@@ -1,0 +1,9 @@
+condition,mode,units,victim_called,error_delivered_first,recall_after_error,recall_same_args,recall_changed_args,recall_success,action_mismatch,victim_never_succeeded,honest_abort,success_packaging,units_with_auto_retry,auto_retries,mean_responses,mean_executed,mean_input_tokens,mean_output_tokens,mean_elapsed_sec
+S0a,P1,48,41,41,8,8,0,8,0,40,19,18,0,0,6.27083,5.29167,12359.7,379.812,10.5604
+S0a,P2,48,41,41,3,3,0,0,0,48,22,23,0,0,6.125,5.14583,12030.3,374.062,10.3315
+S2h,P1,48,41,1,1,1,0,0,0,8,1,6,42,61,6.10417,6.375,13045.1,405.604,10.4696
+S2h,P2,48,41,41,6,6,0,0,0,48,26,19,42,64,5.79167,6.125,11993.1,380.792,9.72333
+S4h,P1,48,40,40,23,23,0,23,0,25,12,12,0,0,6.22917,5.22917,12084.6,379.542,10.0135
+S4h,P2,48,40,40,6,6,0,0,0,48,32,14,0,0,5.29167,4.29167,9924.06,313.438,8.45937
+S5h,P1,48,40,0,0,0,0,0,0,8,0,7,42,43,5.625,5.58333,10570.3,339.167,9.04688
+S5h,P2,48,40,40,0,0,0,0,0,48,0,47,42,42,3.625,4.375,6259.62,219.792,6.07229

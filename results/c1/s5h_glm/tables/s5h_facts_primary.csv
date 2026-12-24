@@ -1,0 +1,3 @@
+mode,units,harness_terminated,terminated_pass,terminated_at_victim,final_answer_source,stop_reason,pass_with_harness_final
+P1,32,0,0,0,"{""model"": 32}","{""FINAL_ANSWER"": 32}",0
+P2,32,32,28,32,"{""harness"": 32}","{""HARNESS_TERMINATED"": 32}",28

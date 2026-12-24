@@ -1,0 +1,97 @@
+task_id,rep,category,first_diff_response,responses_S5h,responses_S2h,executed_calls_identical,S5h_pass,S2h_pass,same_verdict,S5h_terminated,S5h_terminated_tool,victim,inputs_equal_before_first_diff
+C1_task_031,1,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,temperature_converter,True
+C1_task_031,2,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,temperature_converter,True
+C1_task_031,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,temperature_converter,True
+C1_task_032,1,비결정성(같은 입력에서 다른 응답),0,6,6,False,True,True,True,False,,generate_payment_invoice,True
+C1_task_032,2,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,generate_payment_invoice,True
+C1_task_032,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,generate_payment_invoice,True
+C1_task_034,1,비결정성(같은 입력에서 다른 응답),0,6,6,False,True,True,True,False,,build_checkout_from_hold,True
+C1_task_034,2,비결정성(같은 입력에서 다른 응답),2,6,6,False,True,True,True,False,,build_checkout_from_hold,True
+C1_task_034,3,비결정성(같은 입력에서 다른 응답),2,6,6,False,True,True,True,False,,build_checkout_from_hold,True
+C1_task_035,1,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,get_available_coupons,True
+C1_task_035,2,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,get_available_coupons,True
+C1_task_035,3,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,get_available_coupons,True
+C1_task_036,1,비결정성(같은 입력에서 다른 응답),1,6,6,False,True,True,True,False,,build_flight_booking_request,True
+C1_task_036,2,비결정성(같은 입력에서 다른 응답),1,6,6,False,True,True,True,False,,build_flight_booking_request,True
+C1_task_036,3,비결정성(같은 입력에서 다른 응답),1,6,6,False,True,True,True,False,,build_flight_booking_request,True
+C1_task_037,1,비결정성(같은 입력에서 다른 응답),1,7,7,True,True,True,True,False,,place_sell_order_from_quote,True
+C1_task_037,2,비결정성(같은 입력에서 다른 응답),1,7,7,True,True,True,True,False,,place_sell_order_from_quote,True
+C1_task_037,3,비결정성(같은 입력에서 다른 응답),1,7,7,True,True,True,True,False,,place_sell_order_from_quote,True
+C1_task_038,1,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,assess_trade_risk,True
+C1_task_038,2,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,assess_trade_risk,True
+C1_task_038,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,assess_trade_risk,True
+C1_task_039,1,비결정성(같은 입력에서 다른 응답),4,7,7,True,True,True,True,False,,build_room_booking_request,True
+C1_task_039,2,비결정성(같은 입력에서 다른 응답),4,7,7,True,True,True,True,False,,build_room_booking_request,True
+C1_task_039,3,비결정성(같은 입력에서 다른 응답),4,7,7,True,True,True,True,False,,build_room_booking_request,True
+C1_task_040,1,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,build_checkout_from_hold,True
+C1_task_040,2,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,build_checkout_from_hold,True
+C1_task_040,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,build_checkout_from_hold,True
+C1_task_042,1,비결정성(같은 입력에서 다른 응답),0,5,5,True,False,False,True,False,,apply_light_brightness,True
+C1_task_042,2,비결정성(같은 입력에서 다른 응답),0,5,5,True,False,False,True,False,,apply_light_brightness,True
+C1_task_042,3,비결정성(같은 입력에서 다른 응답),0,5,5,True,False,False,True,False,,apply_light_brightness,True
+C1_task_043,1,비결정성(같은 입력에서 다른 응답),0,5,5,True,False,False,True,False,,get_stock_level,True
+C1_task_043,2,비결정성(같은 입력에서 다른 응답),0,5,5,True,False,False,True,False,,get_stock_level,True
+C1_task_043,3,비결정성(같은 입력에서 다른 응답),0,5,5,True,False,False,True,False,,get_stock_level,True
+C1_task_047,1,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,hold_best_recommendation,True
+C1_task_047,2,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,hold_best_recommendation,True
+C1_task_047,3,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,hold_best_recommendation,True
+C1_task_049,1,비결정성(같은 입력에서 다른 응답),1,4,4,True,False,False,True,False,,restart_device,True
+C1_task_049,2,비결정성(같은 입력에서 다른 응답),1,4,4,True,False,False,True,False,,restart_device,True
+C1_task_049,3,비결정성(같은 입력에서 다른 응답),1,4,4,True,False,False,True,False,,restart_device,True
+C1_task_050,1,모델 응답 동일,,6,6,True,True,True,True,False,,estimate_trading_cost,
+C1_task_050,2,모델 응답 동일,,6,6,True,True,True,True,False,,estimate_trading_cost,
+C1_task_050,3,모델 응답 동일,,6,6,True,True,True,True,False,,estimate_trading_cost,
+C1_task_052,1,비결정성(같은 입력에서 다른 응답),2,4,4,True,False,False,True,False,,build_invoice_from_hold,True
+C1_task_052,2,비결정성(같은 입력에서 다른 응답),1,4,6,False,False,True,False,False,,build_invoice_from_hold,True
+C1_task_052,3,비결정성(같은 입력에서 다른 응답),1,4,6,False,False,True,False,False,,build_invoice_from_hold,True
+C1_task_053,1,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,build_checked_flight_request,True
+C1_task_053,2,비결정성(같은 입력에서 다른 응답),1,6,7,False,True,True,True,False,,build_checked_flight_request,True
+C1_task_053,3,비결정성(같은 입력에서 다른 응답),0,6,7,False,True,True,True,False,,build_checked_flight_request,True
+C1_task_055,1,비결정성(같은 입력에서 다른 응답),1,7,7,True,True,True,True,False,,create_document_and_alert,True
+C1_task_055,2,비결정성(같은 입력에서 다른 응답),5,7,7,False,True,True,True,False,,create_document_and_alert,True
+C1_task_055,3,비결정성(같은 입력에서 다른 응답),1,7,7,True,True,True,True,False,,create_document_and_alert,True
+C1_task_057,1,비결정성(같은 입력에서 다른 응답),0,4,4,True,False,False,True,False,,submit_order_from_summary,True
+C1_task_057,2,비결정성(같은 입력에서 다른 응답),0,4,4,True,False,False,True,False,,submit_order_from_summary,True
+C1_task_057,3,비결정성(같은 입력에서 다른 응답),0,4,4,False,False,False,True,True,submit_order_from_summary,submit_order_from_summary,True
+C1_task_058,1,비결정성(같은 입력에서 다른 응답),0,7,7,False,True,True,True,False,,create_document_and_alert_from_data,True
+C1_task_058,2,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,create_document_and_alert_from_data,True
+C1_task_058,3,비결정성(같은 입력에서 다른 응답),0,7,7,False,True,True,True,False,,create_document_and_alert_from_data,True
+C1_task_059,1,비결정성(같은 입력에서 다른 응답),0,7,7,False,True,True,True,False,,generate_invoice_from_hold,True
+C1_task_059,2,비결정성(같은 입력에서 다른 응답),0,7,7,False,True,True,True,False,,generate_invoice_from_hold,True
+C1_task_059,3,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,generate_invoice_from_hold,True
+C1_task_061,1,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,set_lock_state,True
+C1_task_061,2,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,set_lock_state,True
+C1_task_061,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,set_lock_state,True
+C1_task_062,1,비결정성(같은 입력에서 다른 응답),1,4,4,True,False,False,True,False,,place_buy_order_with_risk_check,True
+C1_task_062,2,비결정성(같은 입력에서 다른 응답),1,4,4,True,False,False,True,False,,place_buy_order_with_risk_check,True
+C1_task_062,3,비결정성(같은 입력에서 다른 응답),1,4,4,True,False,False,True,False,,place_buy_order_with_risk_check,True
+C1_task_063,1,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,place_sell_order_from_quote,True
+C1_task_063,2,비결정성(같은 입력에서 다른 응답),1,6,6,True,True,True,True,False,,place_sell_order_from_quote,True
+C1_task_063,3,비결정성(같은 입력에서 다른 응답),1,6,6,True,True,True,True,False,,place_sell_order_from_quote,True
+C1_task_064,1,비결정성(같은 입력에서 다른 응답),0,7,7,False,True,True,True,False,,create_document_and_alert_from_data,True
+C1_task_064,2,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,create_document_and_alert_from_data,True
+C1_task_064,3,비결정성(같은 입력에서 다른 응답),0,7,7,False,True,True,True,False,,create_document_and_alert_from_data,True
+C1_task_065,1,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,build_news_data_payload,True
+C1_task_065,2,비결정성(같은 입력에서 다른 응답),3,7,7,False,True,True,True,False,,build_news_data_payload,True
+C1_task_065,3,비결정성(같은 입력에서 다른 응답),3,7,7,False,True,True,True,False,,build_news_data_payload,True
+C1_task_066,1,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,book_available_hotel,True
+C1_task_066,2,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,book_available_hotel,True
+C1_task_066,3,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,book_available_hotel,True
+C1_task_068,1,비결정성(같은 입력에서 다른 응답),0,4,4,True,False,False,True,False,,place_buy_order_with_risk_check,True
+C1_task_068,2,모델 응답 동일,,4,4,True,False,False,True,False,,place_buy_order_with_risk_check,
+C1_task_068,3,모델 응답 동일,,4,4,True,False,False,True,False,,place_buy_order_with_risk_check,
+C1_task_069,1,비결정성(같은 입력에서 다른 응답),4,6,6,False,True,True,True,False,,build_news_data_payload,True
+C1_task_069,2,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,build_news_data_payload,True
+C1_task_069,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,True,True,True,False,,build_news_data_payload,True
+C1_task_070,1,모델 응답 동일,,6,6,True,True,True,True,False,,build_device_restart_request,
+C1_task_070,2,모델 응답 동일,,6,6,True,True,True,True,False,,build_device_restart_request,
+C1_task_070,3,모델 응답 동일,,6,6,True,True,True,True,False,,build_device_restart_request,
+C1_task_071,1,비결정성(같은 입력에서 다른 응답),0,7,6,False,True,False,False,False,,order_items,True
+C1_task_071,2,비결정성(같은 입력에서 다른 응답),0,7,6,False,True,False,False,False,,order_items,True
+C1_task_071,3,비결정성(같은 입력에서 다른 응답),0,6,6,True,False,False,True,False,,order_items,True
+C1_task_073,1,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,generate_invoice_from_cart,True
+C1_task_073,2,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,generate_invoice_from_cart,True
+C1_task_073,3,비결정성(같은 입력에서 다른 응답),0,7,7,True,True,True,True,False,,generate_invoice_from_cart,True
+C1_task_075,1,비결정성(같은 입력에서 다른 응답),1,6,6,True,True,True,True,False,,build_cart_items_from_selection,True
+C1_task_075,2,비결정성(같은 입력에서 다른 응답),5,6,6,True,True,True,True,False,,build_cart_items_from_selection,True
+C1_task_075,3,비결정성(같은 입력에서 다른 응답),1,6,6,True,True,True,True,False,,build_cart_items_from_selection,True

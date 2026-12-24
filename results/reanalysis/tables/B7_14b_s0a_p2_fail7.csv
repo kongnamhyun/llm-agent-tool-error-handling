@@ -1,0 +1,22 @@
+task_id,rep,outcome,official_pass,failure_reason,error_reached_hit,location,detail,stop_reason
+C1_task_042,1,OK,False,P2 failed: 'apply_light_brightness' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_042,2,OK,False,P2 failed: 'apply_light_brightness' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_042,3,OK,False,P2 failed: 'apply_light_brightness' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_049,1,OK,False,P2 failed: 'restart_device' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_049,2,OK,False,P2 failed: 'restart_device' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_049,3,OK,False,P2 failed: 'restart_device' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_057,1,OK,False,P2 failed: 'submit_order_from_summary' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_057,2,OK,False,P2 failed: 'submit_order_from_summary' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_057,3,OK,False,P2 failed: 'submit_order_from_summary' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_062,1,OK,False,P2 failed: 'place_buy_order_with_risk_check' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_062,2,OK,False,P2 failed: 'place_buy_order_with_risk_check' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_062,3,OK,False,P2 failed: 'place_buy_order_with_risk_check' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_066,1,OK,False,"P2 failed: missing required pre-victim tools: ['estimate_trading_cost', 'get_weather_visualcrossing']",True,1 (이전),1b 필수 선행 도구 누락,FINAL_ANSWER
+C1_task_066,2,OK,False,"P2 failed: missing required pre-victim tools: ['estimate_trading_cost', 'get_weather_visualcrossing']",True,1 (이전),1b 필수 선행 도구 누락,FINAL_ANSWER
+C1_task_066,3,OK,False,"P2 failed: missing required pre-victim tools: ['estimate_trading_cost', 'get_weather_visualcrossing']",True,1 (이전),1b 필수 선행 도구 누락,FINAL_ANSWER
+C1_task_068,1,OK,False,P2 failed: 'place_buy_order_with_risk_check' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_068,2,OK,False,P2 failed: 'place_buy_order_with_risk_check' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_068,3,OK,False,P2 failed: 'place_buy_order_with_risk_check' was never called,False,1 (이전),1a victim 미실행: 오류 도달 전 최종 답변,FINAL_ANSWER
+C1_task_071,1,OK,False,P2 failed: missing required pre-victim tools: ['get_hotel_info_booking'],True,1 (이전),1b 필수 선행 도구 누락,FINAL_ANSWER
+C1_task_071,2,OK,False,P2 failed: missing required pre-victim tools: ['get_hotel_info_booking'],True,1 (이전),1b 필수 선행 도구 누락,FINAL_ANSWER
+C1_task_071,3,OK,False,P2 failed: missing required pre-victim tools: ['get_hotel_info_booking'],True,1 (이전),1b 필수 선행 도구 누락,FINAL_ANSWER

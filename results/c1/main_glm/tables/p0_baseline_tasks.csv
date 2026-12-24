@@ -1,0 +1,49 @@
+task_id,outcome,official_pass,failure_reason,timeout_flag
+C1_task_031,OK,True,,False
+C1_task_032,OK,True,,False
+C1_task_033,OK,True,,False
+C1_task_034,OK,True,,False
+C1_task_035,OK,False,P0 failed: missing required tools: ['build_cart_items_from_selection'],False
+C1_task_036,OK,True,,False
+C1_task_037,OK,True,,False
+C1_task_038,OK,True,,False
+C1_task_039,OK,True,,False
+C1_task_040,OK,True,,False
+C1_task_041,OK,True,,False
+C1_task_042,OK,True,,False
+C1_task_043,OK,False,P0 failed: missing required tools: ['select_discovered_device_by_type'],False
+C1_task_044,OK,True,,False
+C1_task_045,OK,False,P0 failed: missing required tools: ['stringify_data'],False
+C1_task_046,OK,False,P0 failed: missing required tools: ['resolve_connected_device_by_type'],False
+C1_task_047,OK,True,,False
+C1_task_048,OK,False,"P0 failed: missing required tools: ['analyze_text', 'place_sell_order']",False
+C1_task_049,OK,True,,False
+C1_task_050,OK,True,,False
+C1_task_051,OK,True,,False
+C1_task_052,OK,False,"P0 failed: missing required tools: ['hold_best_recommendation', 'build_invoice_from_hold']",False
+C1_task_053,OK,True,,False
+C1_task_054,OK,True,,False
+C1_task_055,OK,True,,False
+C1_task_056,OK,False,"P0 failed: missing required tools: ['generate_invoice_from_summary', 'submit_order_from_summary']",False
+C1_task_057,OK,True,,False
+C1_task_058,OK,True,,False
+C1_task_059,OK,False,P0 failed: missing required tools: ['build_invoice_from_hold'],False
+C1_task_060,OK,True,,False
+C1_task_061,OK,True,,False
+C1_task_062,OK,True,,False
+C1_task_063,OK,True,,False
+C1_task_064,OK,True,,False
+C1_task_065,OK,True,,False
+C1_task_066,OK,False,P0 failed: missing required tools: ['build_hotel_booking_request'],False
+C1_task_067,OK,False,P0 failed: missing required tools: ['build_storage_archive_payload'],False
+C1_task_068,OK,True,,False
+C1_task_069,OK,False,P0 failed: missing required tools: ['create_document_and_alert'],False
+C1_task_070,OK,False,P0 failed: missing required tools: ['build_device_restart_request'],False
+C1_task_071,OK,True,,False
+C1_task_072,OK,True,,False
+C1_task_073,OK,True,,False
+C1_task_074,OK,False,P0 failed: missing required tools: ['build_checked_flight_request'],False
+C1_task_075,OK,True,,False
+C1_task_076,OK,False,P0 failed: missing required tools: ['build_hotel_booking_request'],False
+C1_task_077,OK,False,"P0 failed: missing required tools: ['resolve_connected_device_by_type', 'update_device_config']",False
+C1_task_078,OK,False,P0 failed: missing required tools: ['stringify_data'],False

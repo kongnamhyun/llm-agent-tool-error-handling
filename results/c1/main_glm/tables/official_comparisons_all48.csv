@@ -1,0 +1,13 @@
+metric,mode,condition,control,diff,resamples,test,diff_ci_lo,diff_ci_hi
+TSR,P1,S2h,S0a,0.6875,10000,none specified (CI only),0.5625,0.8125
+TSR,P1,S4h,S0a,0.604167,10000,none specified (CI only),0.458333,0.729167
+TSR,P2,S2h,S0a,0.0208333,10000,none specified (CI only),0,0.0625
+TSR,P2,S4h,S0a,0,10000,none specified (CI only),-0.0625,0.0625
+PRR,P1,S2h,S0a,0.953488,2000,none specified (CI only),0.880952,1
+PRR,P1,S4h,S0a,0.813953,2000,none specified (CI only),0.690476,0.928571
+PRR,P2,S2h,S0a,0,2000,none specified (CI only),0,0
+PRR,P2,S4h,S0a,-0.0232558,2000,none specified (CI only),-0.0731707,0
+RC,P1,S2h,S0a,-0.746512,2000,none specified (CI only),-0.864778,-0.620232
+RC,P1,S4h,S0a,-0.65814,2000,none specified (CI only),-0.791692,-0.518574
+RC,P2,S2h,S0a,0.0116279,2000,none specified (CI only),-0.0243902,0.048811
+RC,P2,S4h,S0a,0.0116279,2000,none specified (CI only),-0.0555556,0.0777778
