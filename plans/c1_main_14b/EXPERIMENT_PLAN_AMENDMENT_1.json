@@ -1,0 +1,126 @@
+{
+  "amendment": 1,
+  "status": "FROZEN_BEFORE_RESUME",
+  "created_at": "2026-11-14T12:29:29.445877+00:00",
+  "approved": "user approval 2026-11-14 (option 1: plan amendment; seq 760 included and flagged)",
+  "base_plan": {
+    "path": "<DATA_DIR>/main_c1_14b_20261113/EXPERIMENT_PLAN.json",
+    "sha256": "f85eb2dea8c55d80fc33be32f284df85dc73549f38023a9aa49818ba1e6a8fe0",
+    "modified": false
+  },
+  "base_plan_sha256": "f85eb2dea8c55d80fc33be32f284df85dc73549f38023a9aa49818ba1e6a8fe0",
+  "reason": "Run stopped at seq 760 (main/S4/P1/C1_task_070/1) with stopped_integrity_failure \"note text found in official trace\". The model copied the delivered tool message (raw error + S4 note, byte-identical to the frozen template) into its own response content; the official agent recorded it as assistant content/thought. Tool results in the trace had no note; recording and delivery were correct. The whole-trace search did not anticipate model echoes (diagnosis A).",
+  "diagnosis": {
+    "path": "<DATA_DIR>/main_c1_14b_20261113/DIAGNOSIS_INTEGRITY_070.md",
+    "sha256": "e9c4d3b6405fdd946679ec93df9e2676b40fe88c7a8c6d4555c4926102052a25"
+  },
+  "change": {
+    "integrity": "whole-trace note search replaced by note_audit: (i) note in non-assistant messages or other trace fields -> failure; (ii) note in assistant content/thought/tool_call arguments must equal a model wire response that followed a delivered note-bearing tool message, else failure; allowed cases -> model_echoed_note flag; (iii) S0a/S0b: any note text -> failure",
+    "driver": "worker verifies sources_in_force = plan source hashes + frozen amendments; resume entries record next_seq and amendment shas"
+  },
+  "previous_source_sha256": {
+    "<DATA_DIR>/main_c1_14b_20261113/integrity.py": "c7f549ea170f456d4b0b0e8ac9d2ced5dcd24d04047d0b13befb397c2460cecb",
+    "<DATA_DIR>/main_c1_14b_20261113/strategy_observed.py": "b6b8ef519a88a900ff641cd02b241f37ed2a320112be2f2ee8676b405d371f70"
+  },
+  "new_source_sha256": {
+    "<DATA_DIR>/main_c1_14b_20261113/integrity.py": "e0d9cc2fbb853c88f93ab0f83cb6efd281c3534059c3af6ae129e7c6d3d90117",
+    "<DATA_DIR>/main_c1_14b_20261113/strategy_observed.py": "844f305b7aa8d0f06c2381a3fdc5827287669918b2e17bb7ebc13a42ecad3974",
+    "<DATA_DIR>/main_c1_14b_20261113/mock_integrity_amend1.py": "01951be2b3d663146bf2f919114f2a0a360b5e6cb5cafaba5845dc811099b5b4",
+    "<DATA_DIR>/main_c1_14b_20261113/integrity_recheck_20261114.py": "b04525b9543ecafa8f9998ad6ca86eaff69cf870aab62e3ea144c71add455f01",
+    "<DATA_DIR>/main_c1_14b_20261113/freeze_amend1.py": "e867eec8308ddc06cfa57e590c61587d8853e472c3ae89936ac143cff850fc61",
+    "<DATA_DIR>/main_c1_14b_20261113/integrity_pre_amend1.py.txt": "c7f549ea170f456d4b0b0e8ac9d2ced5dcd24d04047d0b13befb397c2460cecb",
+    "<DATA_DIR>/main_c1_14b_20261113/strategy_observed_pre_amend1.py.txt": "b6b8ef519a88a900ff641cd02b241f37ed2a320112be2f2ee8676b405d371f70"
+  },
+  "unchanged_source_sha256_verified": [
+    "<DATA_DIR>/main_c1_14b_20261113/aux_metrics_reference.py",
+    "<DATA_DIR>/main_c1_14b_20261113/env_check.py",
+    "<DATA_DIR>/main_c1_14b_20261113/freeze_main.py",
+    "<DATA_DIR>/main_c1_14b_20261113/holdout_functions.py",
+    "<DATA_DIR>/main_c1_14b_20261113/mock_rep.py",
+    "<DATA_DIR>/main_c1_14b_20261113/mock_strategies.py",
+    "<DATA_DIR>/main_c1_14b_20261113/nondeterminism.py",
+    "<DATA_DIR>/main_c1_14b_20261113/official_observed.py",
+    "<DATA_DIR>/main_c1_14b_20261113/prepare.py",
+    "<DATA_DIR>/main_c1_14b_20261113/safety_review.py",
+    "<DATA_DIR>/main_c1_14b_20261113/strategies.py",
+    "<DATA_DIR>/main_c1_14b_20261113/support.py"
+  ],
+  "unchanged_items": [
+    "EXPERIMENT_PLAN.json (all fields: tasks, task_order, run_order_list, units, conditions, strategies, templates, max_auto_retries, settings, context_configuration, server, seed, analysis, rules, package_versions)",
+    "strategies.py (templates, conditions, retry counts)",
+    "official_observed.py and the model-call path",
+    "local_config.json",
+    "support.py",
+    "freeze_main.py",
+    "stop/resume rules",
+    "seq 760 is never rerun"
+  ],
+  "conditions": [
+    "S0a",
+    "S1h",
+    "S2h",
+    "S3h",
+    "S4h",
+    "S0b",
+    "S1",
+    "S2",
+    "S3",
+    "S4"
+  ],
+  "templates_sha_check": true,
+  "config_sha256": "c72e798ced2105badc654866702a43b3ae34889365acbbf03b2cd4ea8c20d3f9",
+  "applies_from_seq": 761,
+  "recorded_units": 760,
+  "remaining_units": 2264,
+  "run_state_at_freeze": {
+    "sha256": "340cf33dc9038c4751e3538ad4859cb7d8ae032ff3a3760fdb9ec2f316c3bf3d",
+    "status": "stopped_integrity_failure",
+    "stop_detail": "main/S4/P1/C1_task_070/1"
+  },
+  "unit_log_sha256": "b5491f455b915903d2f6f669d0826727431411f1bf0586ccab7cc6f646b2dd35",
+  "verification": {
+    "mocks": {
+      "MOCK_RESULTS.json": {
+        "sha256": "3ddb698c6a9ecd7c280d872889a64041b886a988e90a6e4aa35131bc29418cf8",
+        "cases": 4
+      },
+      "MOCK_P1_RESULTS.json": {
+        "sha256": "07a4af1e82a7aea084320534014c90bc61827d9e253ff94f7ad2f2b67d4001c2",
+        "cases": null
+      },
+      "MOCK_P2_RESULTS.json": {
+        "sha256": "bbdc662e4df0b843959c9463252f08f6cd9393644779c727a966e7a574063e28",
+        "cases": null
+      },
+      "MOCK_STRATEGIES_RESULTS.json": {
+        "sha256": "a49e3fc1e37451e313e3ca0c0195db1c9dcc828b19959fc559647d7f9f519525",
+        "cases": 53
+      },
+      "MOCK_REP_RESULTS.json": {
+        "sha256": "2943bc0d2f20a515018ff20ff46da5f0308ed094b91fa470e697ce082eb07441",
+        "cases": 5
+      },
+      "MOCK_INTEGRITY_AMEND1_RESULTS.json": {
+        "sha256": "3fe99119ffa308cb75bf02f1eb9ca685a0a67545394f5d9bdcd55ff4eef687fe",
+        "cases": 14
+      }
+    },
+    "integrity_recheck": {
+      "path": "<DATA_DIR>/main_c1_14b_20261113/INTEGRITY_RECHECK_20261114.json",
+      "sha256": "ef496502688d1a76815323f60df2f88a8c2ad94c218223eb836ece5ad99f1548",
+      "units": 760,
+      "old_failures": 1,
+      "new_failures": 0,
+      "flagged_units": [
+        "main/S4/P1/C1_task_070/1"
+      ]
+    }
+  },
+  "analysis_handling": {
+    "seq_760": "main/S4/P1/C1_task_070/1 (recorded outcome INTEGRITY_FAILURE under the pre-amendment check; 0 failures under the amended check) is INCLUDED in the primary analysis with its official verdict and marked model_echoed_note",
+    "sensitivity": "a sensitivity analysis EXCLUDING every model_echoed_note unit (treated as missing, as the frozen unit_outcome rule would) is reported alongside",
+    "later_units": "any later unit with a model_echoed_note flag (integrity.echo_flags) gets the same treatment: included and marked, excluded in the same sensitivity analysis",
+    "deviation": "including seq 760 deviates from the frozen analysis unit_outcome rule (outcome != OK -> missing); it is reported as a marked deviation"
+  },
+  "interpretation": "Amendment changes only the post-run record check and source-hash verification; model calls, conditions, templates and run order are unchanged."
+}
