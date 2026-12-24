@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 이 레포에 넣지 않는 것: 원본 실행 로그, ToolMaze 코드·과제, 비밀값
+/ToolMaze/
+/data/
+runs/
+*.jsonl
+*.log
+*_stdout.log
+RUN_STATE*.json
+DRIVER_PID*
+*.tar.gz
+*.zip
+*.key
+*.pem
+.env.*
