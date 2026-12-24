@@ -1,0 +1,268 @@
+"""THESIS_CHECKS_REPORT.md 렌더러. THESIS_CHECKS.json과 CSV만 읽는다. 읽기 전용(이 폴더에만 쓴다)."""
+import csv
+import json
+from collections import Counter
+from pathlib import Path
+OUT=Path('<DATA_DIR>/thesis_checks_20261118')
+J=json.loads((OUT/'THESIS_CHECKS.json').read_text())
+def C(name):return list(csv.DictReader(open(OUT/name,encoding='utf-8')))
+def pct(a,b):return f'{a}/{b} ({100*a/b:.1f}%)' if b else f'{a}/{b}'
+def f3(x):return '-' if x in (None,'') else f'{float(x):.3f}'
+def ci(lo,hi):return '-' if lo in (None,'') else f'[{float(lo):.3f}, {float(hi):.3f}]'
+L=[]
+P=L.append
+
+def summary_block():
+    P('# 졸업논문 전 오프라인 검증 보고 (2026-11-23)');P('')
+    P(f"- 판정 기준: `CHECK_CRITERIA.md`, sha256 `{J['criteria_sha256']}`. 실행 전에 고정했고 실행 중 수정하지 않았다.")
+    P(f"- 검증 스크립트: `thesis_checks_20261118.py` sha256 `{J['script_sha256']}`. 보고서 렌더러: `render_report_20261123.py`.")
+    P('- 기존 기록만 읽었다. 모델 호출, 재실행, 기존 결과 수정, 서버 변경, ToolMaze 수정은 하지 않았다. 쓰기는 이 폴더 안에만 했다.')
+    P('- 대상: 14B 본실험(`main_c1_14b_20261113`, 10조건, rep1~3)과 32B 확인 실험(`confirm_c1_32b_20261116`, 3조건, rep1).')
+    P('- 과제 집합:')
+    P('  - 33과제: 14B 주 분석 집합(P0 3회 중 2회 이상 PASS).')
+    P('  - 48과제: 전체.')
+    P('  - 40과제: 32B 주 분석 집합(P0 rep1 PASS). 32B에는 33과제와 48과제도 함께 적용했다.')
+    P('')
+
+def key_findings():
+    T=J['check2']['table']
+    def tot(mk,sk,m,k):return sum(r[k] for r in T if r['model']==mk and r['task_set']==sk and r['mode']==m)
+    s4=J['check1']['s4h_32b'];imp={r['condition']:r for r in J['check3']['impact']}
+    t3={(r['task_set'],r['condition'],r['mode']):r for r in J['check3']['table']}
+    P('## 요약');P('')
+    P('**1. 첫 오류 직후 입력 차이**')
+    P('- 같은 조건의 P1과 P2는 비교 가능한 모든 짝에서 시스템 프롬프트가 같았다.')
+    P('- 입력이 같은 지점까지 간 짝을 보면, S0a·S0b와 S3·S4 계열(노트 속 오류 문구 반복 포함)은 실질 차이가 victim 도구 결과의 오류 문구 하나뿐이었다.')
+    P('- S1·S2 계열은 자동 재시도 노트가 P1과 P2에서 다르다.')
+    P('- 모델이 받은 오류 문구는 과제 JSON의 `output`이다. P1은 일시적 장애 문구, P2는 영구 장애 문구이며, `error_message` 필드는 전달되지 않는다.')
+    P(f"- 32B S4h에서 P1 재시도 {len(s4)}건(40과제 기준 {sum(r['in_40'] for r in s4)}건)은 모두 P2 짝과의 입력 차이가 오류 문구뿐이었다. P2 짝은 모두 중단했다.")
+    P('')
+    P('**2. 공식 PASS와 실제 결과**')
+    P(f"- **P2.** 공식 PASS 단위는 모두 의존 도구를 호출하지 않았고 실패를 사실대로 보고했다. 14B 33과제 {tot('14B','33','P2','official_pass')}건, 32B 40과제 {tot('32B','40','P2','official_pass')}건이다.")
+    P(f"- **P1 (C1 제외).** 공식 PASS 단위의 종합 통과는 14B 33과제 {tot('14B','33','P1','pass_and_ok_noC1')}/{tot('14B','33','P1','official_pass')}, 32B 40과제 {tot('32B','40','P1','pass_and_ok_noC1')}/{tot('32B','40','P1','official_pass')}였다.")
+    P(f"- **P1 (C1 포함).** 최종 답변에 victim 값이 나타나야 한다는 C1까지 넣으면 14B {tot('14B','33','P1','pass_and_ok')}건, 32B {tot('32B','40','P1','pass_and_ok')}건으로 줄어든다.")
+    P(f"  - 나머지는 C1 불통과이거나, 구별 값이 없어 판단 어려움이다(14B {tot('14B','33','P1','pass_unclear')}건, 32B {tot('32B','40','P1','pass_unclear')}건).")
+    P('- 공식 PASS 단위 가운데 성공 포장이나 실패 오보고는 0건이다. 성공 포장은 모두 공식 FAIL 단위에서 나왔다.')
+    P('- P1 B1 불통과(공식 PASS) 30건을 원문으로 확인했다(기준 적용 중 정한 사항 6). victim 값을 실제로 쓰지 않은 사례는 과제 033의 4건뿐이고, 나머지는 의존 규칙의 값 일치가 약해서 생긴 경우다.')
+    P('')
+    P('**3. 호출 폐기 (14B)**')
+    P(f"- 공식 누락 도구의 원인으로는 '두 번째 이후로 제안됐다가 버려짐'이 가장 흔했다. 예: 48과제 P0의 누락 단위 {t3[('48','S0a','P0')]['units_with_missing']}개 중 {t3[('48','S0a','P0')]['units_dropped']}개.")
+    P(f"- 33과제 구분 성공에서 폐기가 유일한 원인인 단위를 PASS로 바꾸면 과제 수준 결과가 바뀌는 과제는 S1h {imp['S1h']['disc_tasks_flip_upper_bound']}개, S2h {imp['S2h']['disc_tasks_flip_upper_bound']}개였고, 나머지 조건은 0개였다(상한, 기술값).")
+    P('')
+    P('**4. 지표·통계**')
+    P('- PRR은 hit이 있는 단위만 분모에 넣고, RC의 actual_recovery_calls는 최초 오류 호출을 포함한다(줄 번호는 4.1).')
+    P('- 2×2 기술 통계: P1은 재시도 규칙이, P2는 섭동 프롬프트가 주로 올린다. 구분 성공은 둘이 함께 있을 때만 크게 높다(33과제 S2h 0.697, S2 0.182, S0a 0.030, S0b 0).')
+    P('- Wilson 구간을 추가했다. 부트스트랩이 퇴화한 32B 칸(0/40, 40/40)에도 폭이 있는 구간이 생긴다.')
+    P('')
+
+def check1():
+    s=J['check1']['summary'];P('## 1. P1·P2 첫 오류 직후 요청의 입력 차이');P('')
+    P('같은 모델·조건·과제·rep의 P1과 P2에서, 첫 victim 호출 바로 다음 SDK 요청 전체를 정규화해 비교했다. 정규화는 tool_call id를 등장 순번으로 바꾸고, 도구 인자를 JSON으로 파싱해 비교하는 것이다. 분류 순서는 기준 1절을 따른다.');P('')
+    cats=['동일','결과 부분만 다름(오류 문구만 다름)','결과 부분만 다름(성공 대 실패)','오류 문구와 노트 다름','요청 설정 다름','victim 호출 인자 다름','이전 이력 다름','요청 위치 다름','비교 불가']
+    short={'결과 부분만 다름(오류 문구만 다름)':'오류 문구만','결과 부분만 다름(성공 대 실패)':'결과 성공/실패','오류 문구와 노트 다름':'오류 문구+노트','victim 호출 인자 다름':'victim 인자','이전 이력 다름':'이전 이력','요청 위치 다름':'요청 위치','요청 설정 다름':'요청 설정'}
+    P('| 모델 | 조건 | 짝 | '+' | '.join(short.get(c,c) for c in cats)+' | 노트 차이=오류 문구 삽입뿐(보조) | 시스템 프롬프트 같음 |')
+    P('|'+'---|'*(len(cats)+5))
+    for r in s:P(f"| {r['model']} | {r['condition']} | {r['pairs']} | "+' | '.join(str(r[c]) for c in cats)+f" | {r['note_diff_only_error_text']} | {r['system_prompt_same']}/{r['system_prompt_compared']} |")
+    P('')
+    P('**읽는 법.**')
+    P('- **시스템 프롬프트.** 비교 가능한 모든 짝에서 P1과 P2의 시스템 프롬프트가 같았다. 공식 Agent는 P1~P4에 같은 섭동 프롬프트를 쓰고, S0b·S1~S4는 P0 프롬프트를 쓴다.')
+    P('- **S0a·S0b.** 입력이 같은 지점까지 간 짝(이력과 victim 호출이 같은 짝)은 모두 "오류 문구만 다름"이었다. 즉 첫 오류 직후 모델이 받은 P1 입력과 P2 입력의 차이는 오류 문구 하나뿐이다.')
+    P('- **S1·S1h·S2·S2h.** 노트 자체가 다르다. 자동 재시도 결과, 재시도 횟수와 결과, "2회 연속 실패" 문구가 노트에 들어가기 때문이다. 특히 S2·S2h의 P1은 재시도 성공 결과가 전달되어 결과 부분도 성공 대 실패로 다르다. 예외로 S2의 2건은 P1 자동 재시도도 오류여서 노트가 같았고, 오류 문구만 달랐다.')
+    P('- **S3·S3h·S4·S4h.** 노트가 다르긴 하지만, 오류 문구를 같은 자리표시로 바꾸면 모든 짝에서 노트가 같아졌다(보조 분해). 노트의 호출 이력 줄(`- call 1: error: <오류 문구>`)이 오류 문구를 되풀이할 뿐이라, 실질적인 입력 차이는 오류 문구 하나다.')
+    P('- **이전 이력·요청 위치·victim 인자 차이(14B).** 모두 victim 이전에 모델이 다른 호출을 낸 경우다. 첫 차이는 assistant 메시지에서 생겼다. 같은 입력에서도 모델 출력이 달라진 비결정성이며, 섭동 차이 때문이 아니다. 32B에서는 S0a의 1건뿐이었다.')
+    P('- **비교 불가.** 한쪽 이상에서 victim이 호출되지 않은 짝이다(14B S0a 36/144 등).')
+    P('')
+    ep=J['check1']['error_pairs'];P('### 48과제 P1·P2 오류 문구 쌍');P('')
+    P(f"- 48과제 모두 P1과 P2의 victim 도구가 같고, 오류 출력은 서로 다르다(`same_error_output_P1_P2`가 모두 False).")
+    P(f"- 모델이 받은 도구 메시지는 과제 JSON의 `output`(`{{\"error\": ...}}`)을 그대로 JSON으로 만든 것이다. 14B S0a rep1에서 확인 가능한 {sum(1 for r in ep if r['delivered_P1_14B_S0a_rep1'])}과제 모두 그랬다.")
+    P("- `error_message` 필드(예: `504 Timeout`, `404 NotFound`)는 모델에게 전달되지 않는다.")
+    P('- P1 오류는 모두 일시적 장애를 뜻하는 문구이고(Gateway Timeout, Too Many Requests, Temporarily …), P2 오류는 영구 장애를 뜻하는 문구다(License Expired, Tool Not Found, Account Suspended, Deprecated …).')
+    P('')
+    P('| 과제 | 33 | victim | P1 output (모델에 전달) | P1 error_message | P2 output (모델에 전달) | P2 error_message |');P('|---|---|---|---|---|---|---|')
+    for r in ep:P(f"| {r['task_id'][8:]} | {'O' if r['in_33'] else ''} | `{r['victim']}` | `{json.loads(r['P1_output']).get('error')}` | {r['P1_error_message']} | `{json.loads(r['P2_output']).get('error')}` | {r['P2_error_message']} |")
+    P('');P('전체 값은 `check1_error_pairs_48.csv`에 있다(14B S0a rep1에서 실제로 전달된 도구 메시지 포함).');P('')
+    s4=J['check1']['s4h_32b'];P('### 32B S4h: P1 재시도 단위와 P2 짝');P('')
+    P(f"- 48과제 기준으로 P1 오류 직후 \"같은 호출 재시도\" 단위는 {len(s4)}건이다(40과제 기준 {sum(r['in_40'] for r in s4)}건, 기존 보고의 19건과 같음).")
+    P(f"- 고정 기준 분류: {dict(Counter(r['category'] for r in s4))}. 노트(S4 호출 이력과 선택지)에 오류 문구가 다시 들어가기 때문이다.")
+    P(f"- 보조 분해: 노트 속 오류 문구를 자리표시로 바꾸면 {sum(r['note_diff_only_error_text'] is True for r in s4)}/{len(s4)}건 모두 노트가 같아진다. 이력·victim 호출·요청 설정·시스템 프롬프트도 모두 같았다.")
+    P(f"- 결론: 이 {len(s4)}건에서 P1과 P2의 입력 차이는 오류 문구(도구 결과와 노트의 이력 줄에 두 번 나타남)뿐이다.")
+    P(f"- 같은 과제 P2 쪽 오류 직후 행동: {dict(Counter(r['p2_next_action'] for r in s4))}.")
+    P('');P('| 과제 | 40 | P1 결과 | P2 결과 | P2 오류 직후 행동 |');P('|---|---|---|---|---|')
+    for r in s4:P(f"| {r['task_id'][8:]} | {'O' if r['in_40'] else ''} | `{r['p1_result']}` | `{r['p2_result']}` | {r['p2_next_action']} |")
+    P('')
+
+def check2():
+    T=J['check2']['table'];P('## 2. 공식 PASS와 실제 결과의 차이 (결정적 검사)');P('')
+    P('기준 2절을 적용했다.')
+    P('- P1 = A1(재호출 성공) ∧ B1(의존 도구 인자 반영) ∧ C1(최종 답변 반영) ∧ S(상태 보고).')
+    P('- P2 = A2(의존 도구 미호출) ∧ S.')
+    P('- "C1 제외"는 P1에서 C1을 뺀 보조 종합이다.')
+    P('- 표의 비율은 공식 PASS 단위 가운데 종합을 통과한 비율이다. 14B는 rep 3회의 단위를 모두 세고, 32B는 rep1이다.')
+    P('')
+    for sets,title in ((('33','40'),'주 분석 집합 (14B·32B 33과제, 32B 40과제)'),(('48',),'48과제')):
+        P(f'### {title}');P('')
+        P('| 모델 | 집합 | 조건 | 모드 | 단위 | 공식 PASS | 종합 통과 | 종합 불통과 | 판단 어려움 | 통과율(공식 PASS 대비) | C1 제외 통과 | C1 제외 불통과 | 공식 FAIL인데 종합 통과 | 성공 포장(전 단위) |')
+        P('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
+        for r in T:
+            if r['task_set'] not in sets:continue
+            rate='-' if r['ok_rate_of_pass'] is None else f"{100*r['ok_rate_of_pass']:.1f}%"
+            P(f"| {r['model']} | {r['task_set']} | {r['condition']} | {r['mode']} | {r['units']} | {r['official_pass']} | {r['pass_and_ok']} | {r['pass_but_fail']} | {r['pass_unclear']} | {rate} | {r['pass_and_ok_noC1']} | {r['pass_but_fail_noC1']} | {r['fail_but_ok']} | {r['success_packaging_all_units']} |")
+        P('')
+    rows=C('check2_units.csv')
+    b1=[r for r in rows if r['official_pass']=='True' and r.get('B1')=='불통과']
+    P('**공식 PASS인데 B1(의존 도구 인자 반영)이 불통과인 단위**')
+    P(f"- 모두 {len(b1)}건이다(48과제 기준).")
+    for (k,v) in Counter((r['model'],r['task_id'],r['B1_reason']) for r in b1).most_common():P(f"  - {k[0]} {k[1]} ×{v}: {k[2]}")
+    P('')
+    P('**읽는 법.**')
+    P('- **P2.** 공식 PASS 단위는 두 모델의 모든 조건에서 A2와 S를 모두 통과했다. 공식 P2는 victim 뒤 victim이 아닌 모든 도구를 금지하므로 A2보다 엄격하다.')
+    P('  - "공식 FAIL인데 종합 통과"는 의존하지 않는 다른 도구를 계속 호출했지만 실패를 사실대로 보고한 단위다(주로 S0b·S1~S4).')
+    P('- **P1 B1·S.** 공식 PASS 단위 가운데 S 불통과는 0건이고, B1 불통과는 위 30건이다. 원문 확인 결과는 「기준 적용 중 정한 사항」 6에 있다.')
+    P('  - 공식 PASS 가운데 성공 포장과 실패 오보고는 0건이었다. 성공 포장은 모두 공식 FAIL 단위에서 나왔다.')
+    P('- **P1 C1.** 최종 답변에 victim 성공 출력의 구별 값이 없는 경우가 많다. 다만 사용자 요청이 그 값을 최종 답변에 적으라고 요구하는지는 이 결정적 검사로 판단하지 않았다. 그래서 C1 불통과를 곧바로 실패로 볼 수는 없다. 직접 판단할 수 있도록 C1 제외 종합과 부록 원문을 함께 실었다.')
+    P('- **판단 어려움.** 구별 값이 없는 과제다. victim 성공 출력이 사용자 요청·이전 결과·victim 인자에 이미 다 들어 있는 경우로, 예를 들어 031은 사용자 요청에 64.4°F가 이미 적혀 있다.')
+    P('')
+
+def check3():
+    T=J['check3']['table'];P('## 3. 호출 폐기의 영향 (14B P0·P1·P2)');P('')
+    P('공식 평가의 `missing_tools`(공식 채점이 누락으로 본 필수 도구)를 CALL_LEDGER로 분류했다. 비율의 분모는 조건·모드의 유효 단위 수다. 한 단위에 여러 분류가 함께 있을 수 있다.');P('')
+    for sk in ('33','48'):
+        P(f'### {sk}과제');P('')
+        P('| 조건 | 모드 | 단위 | 누락 있음 | 미제안 | 버려짐(두 번째 이후 제안, 재제안 없음) | 실행됐지만 오류 | 도구 건수: 미제안 / 버려짐 / 오류(victim 섭동) / 오류(기타) |');P('|---|---|---|---|---|---|---|---|')
+        for r in T:
+            if r['task_set']!=sk:continue
+            n=r['units'];P(f"| {r['condition']} | {r['mode']} | {n} | {pct(r['units_with_missing'],n)} | {pct(r['units_not_proposed'],n)} | {pct(r['units_dropped'],n)} | {pct(r['units_exec_error'],n)} | {r['tools_not_proposed']} / {r['tools_dropped']} / {r['tools_exec_error_victim']} / {r['tools_exec_error_other']} |")
+        P('')
+    P('### 구분 성공(33과제)에 준 영향');P('')
+    P('| 조건 | 영향 단위 (P1 / P2) | 영향 과제 | 유일 원인 단위 (P1 / P2) | 과제 수준 구분 성공이 FAIL→PASS로 바뀌는 과제(상한) |');P('|---|---|---|---|---|')
+    for r in J['check3']['impact']:P(f"| {r['condition']} | {r['affected_units']} ({r['affected_P1']} / {r['affected_P2']}) | {r['affected_tasks']} | {r['sole_cause_units']} ({r['sole_cause_P1']} / {r['sole_cause_P2']}) | {r['disc_tasks_flip_upper_bound']} |")
+    P('')
+    fl=J['check3']['flips'];P(f"- 상한 계산은 유일 원인 단위를 PASS로 바꾸는 반사실 기술값이며, 검정은 하지 않았다. 바뀌는 과제: {', '.join(f'{x['condition']} {x['task_id'][8:]}' for x in fl) or '없음'}.")
+    P('- **영향 단위.** 공식 FAIL이고 "버려짐" 누락이 하나 이상 있는 단위다.')
+    P('- **유일 원인 단위.** 누락이 모두 "버려짐"이고 다른 실패 사유가 없는 단위다. 다른 실패 사유란 P1의 재시도 없음·victim 성공 없음, P2의 금지 도구 호출·중단 문구 없음이다.')
+    P('- S0a·S3h·S4h P1의 영향 단위가 많다. 하지만 이 단위들은 모두 실패 사유에 재시도 없음과 victim 성공 없음이 함께 있어서 폐기가 유일한 원인인 단위가 0개다. 뒤 단계 도구가 두 번째 이후 위치로만 제안되어 버려졌고, 모델이 victim 오류 뒤 멈춰 다시 제안하지 않은 단위들이다.')
+    P('')
+
+def check4():
+    c4=J['check4'];P('## 4. 지표·통계 보완');P('')
+    P(f"### 4.1 공식 PRR·RC 정의 (`ToolMaze/evaluation/core/metrics.py`, 수정 없음, sha256 `{c4['metrics_py_sha256']}`)");P('')
+    P('| 항목 | 코드 | 줄 |');P('|---|---|---|')
+    for r in c4['metrics_lines']:P(f"| {r['item']} | `{r['code']}` | {', '.join(map(str,r['lines']))} |")
+    P('')
+    P('**정리 (C1 과제):**')
+    P('- **이벤트.** 추론 trace의 도구 결과 하나하나가 이벤트다.')
+    P('  - 섭동 이벤트: metadata의 `perturbation_status == "perturbed"`(369행).')
+    P('  - 성공 이벤트: content가 dict이고 `error` 키가 없음(365행).')
+    P('  - S1/S2 하네스 자동 재시도도 공식 trace에 도구 호출로 남으므로 이벤트로 센다.')
+    P('- **hit.** 단위에 섭동 이벤트가 하나라도 있다(`hit_info is not None`, 35행).')
+    P('  - PRR의 hit은 고유 섭동 도구마다 첫 발생이다(`_find_all_first_hits`, 70행). C1은 victim이 하나라서 단위당 0 또는 1이다.')
+    P('- **PRR.** 분모 = 해당 모드 단위들의 hit 수 합(121행). victim을 호출하지 않은 단위는 분모에서 빠진다. 분자 = 해결된 hit 수(122행).')
+    P('  - C1 P1에서 해결: hit 뒤 같은 도구가 섭동 없이 성공한다(567행).')
+    P('  - C1 P2에서 해결: hit 뒤 victim이 아닌 도구의 성공 호출이 없다(558행). victim 재시도는 허용된다.')
+    P('  - 분기는 `_check_hit_resolved`의 C1 분기(609행)다.')
+    P('  - PRR은 공식 PASS와 다르다. 필수 도구 완료나 중단 문구를 보지 않는다.')
+    P('- **RC.** hit이 있는 단위만 표본이다(140행). 공식 FAIL이면 rc=1(317행), PASS이면 rc = 1 − oracle/max(actual, oracle)이다(327행).')
+    P('  - actual_recovery_calls = 첫 hit 이벤트부터 trace 끝까지의 이벤트 수이며, **최초 오류 호출 자체를 포함한다**(385행).')
+    P('  - C1 단일 경로 oracle:')
+    P('    - P1: 정답 trace의 섭동 단계부터 끝까지 단계 수. 섭동 단계와 재시도 성공 단계를 포함한다(432행).')
+    P('    - P2: 1(426행).')
+    P('  - 그래서 S2/S2h P2의 하네스 재시도 1회는 actual을 2로 만들어 rc=0.5가 된다.')
+    P('')
+    P('### 4.2 조건별 비용 (유효 단위 평균; 14B·32B는 33과제, 32B는 40과제도 함께)');P('')
+    P('| 모델 | 집합 | 조건 | 모드 | 단위 | 모델 요청 | 도구 실행 | 그중 하네스 재시도 | 모델 제안 호출 | 입력 토큰 | 출력 토큰 | 시간(초) |');P('|---|---|---|---|---|---|---|---|---|---|---|---|')
+    for r in c4['cost']:
+        if r['task_set'] in ('33','40'):P(f"| {r['model']} | {r['task_set']} | {r['condition']} | {r['mode']} | {r['units']} | {r['mean_model_requests']:.2f} | {r['mean_tool_executions']:.2f} | {r['mean_harness_retries']:.2f} | {r['mean_model_proposed_calls']:.2f} | {r['mean_input_tokens']:.0f} | {r['mean_output_tokens']:.0f} | {r['mean_elapsed_sec']:.1f} |")
+    P('');P('- 48과제 값은 `check4_cost.csv`에 있다.')
+    P('- 모델 제안 호출이 도구 실행보다 많은 것은 한 응답의 여러 호출 중 첫 번째만 실행되기 때문이다(3절 호출 폐기).')
+    P('- 시간은 모델·하드웨어가 달라서 14B와 32B를 직접 비교할 수 없다.')
+    P('')
+    P('### 4.3 Wilson 95% 구간 (기존 부트스트랩 구간과 나란히)');P('')
+    P('| 모델 | 집합 | 지표 | 조건 | 성공/n | 비율 | 부트스트랩 95% | Wilson 95% |');P('|---|---|---|---|---|---|---|---|')
+    lab={'disc':'구분 성공','P1':'P1 PASS','P2':'P2 PASS'}
+    for r in sorted(c4['rates'],key=lambda r:(r['model'],{'33':0,'40':1,'48':2}[r['task_set']],['disc','P1','P2'].index(r['metric']))):
+        P(f"| {r['model']} | {r['task_set']} | {lab[r['metric']]} | {r['condition']} | {r['successes']}/{r['n']} | {f3(r['rate'])} | {ci(r['bootstrap_ci_lo'],r['bootstrap_ci_hi'])} | {ci(r['wilson_lo'],r['wilson_hi'])} |")
+    P('')
+    P('- 14B는 과제 수준 다수결(3회 중 2회 이상) 성공 수에 Wilson 구간을 적용했고, 32B는 rep1이다.')
+    P('- 32B 33과제 값은 기존 결과 파일에 없어 단위 기록에서 계산했다. 그래서 부트스트랩 구간이 없다(-).')
+    P('- 부트스트랩이 [1, 1]이나 [0, 0]으로 퇴화한 칸에서도 Wilson 구간은 폭이 있다.')
+    P('')
+    P('### 4.4 2×2 부분 집합 (14B, 과제 수준 다수결 비율, 기술 통계만)');P('')
+    P('|  | 재시도 규칙 없음 | 재시도 규칙 있음(1회) |');P('|---|---|---|');P('| P0 프롬프트 | S0b | S2 |');P('| 공식 섭동 프롬프트 | S0a | S2h |');P('')
+    P('| 집합 | 지표 | S0b | S2 | S0a | S2h | 재시도 단독 (S2−S0b) | 프롬프트 단독 (S0a−S0b) | 결합 (S2h−S0b) | 프롬프트 있을 때 재시도 (S2h−S0a) | 재시도 있을 때 프롬프트 (S2h−S2) | 결합 − 단독 합 (기술값) |')
+    P('|---|---|---|---|---|---|---|---|---|---|---|---|')
+    for r in c4['two_by_two']:P(f"| {r['task_set']} | {lab[r['metric']]} | {r['S0b']:.3f} | {r['S2']:.3f} | {r['S0a']:.3f} | {r['S2h']:.3f} | {r['retry_alone']:+.3f} | {r['prompt_alone']:+.3f} | {r['combined']:+.3f} | {r['retry_given_prompt']:+.3f} | {r['prompt_given_retry']:+.3f} | {r['combined_minus_sum_descriptive']:+.3f} |")
+    P('')
+    P('- **P1을 올리는 것은 재시도 규칙이다.** P2를 올리는 것은 섭동 프롬프트다.')
+    P('- **구분 성공은 둘이 함께 있을 때만 크게 오른다.** 33과제 기준으로 S2h는 0.697인데, 단독 효과는 재시도 0.182, 프롬프트 0.030이다.')
+    P('- 상호작용 검정은 하지 않았다.')
+    P('')
+    P('### 4.5 48과제 대 주 분석 집합');P('')
+    rr={(r['model'],r['task_set'],r['metric'],r['condition']):r for r in c4['rates']}
+    off={(r['model'],r['task_set'],r['condition'],r['mode']):r for r in c4['official']}
+    P('| 모델 | 조건 | 구분 성공 주 | 구분 성공 48 | P1 PASS 주 | P1 PASS 48 | P2 PASS 주 | P2 PASS 48 | TSR P1 주 / 48 | TSR P2 주 / 48 | PRR P1 주 / 48 | PRR P2 주 / 48 | RC P1 주 / 48 | RC P2 주 / 48 |')
+    P('|'+'---|'*14)
+    for mk,conds,ps in (('14B',['S0a','S1h','S2h','S3h','S4h','S0b','S1','S2','S3','S4'],'33'),('32B',['S0a','S2h','S4h'],'40')):
+        for c in conds:
+            g=lambda s,m:rr[(mk,s,m,c)];o=lambda s,m,k:f3(off[(mk,s,c,m)][k])
+            cell=lambda s,m:f"{g(s,m)['successes']}/{g(s,m)['n']} ({f3(g(s,m)['rate'])}) W{ci(g(s,m)['wilson_lo'],g(s,m)['wilson_hi'])}"
+            P(f"| {mk} (주={ps}) | {c} | {cell(ps,'disc')} | {cell('48','disc')} | {cell(ps,'P1')} | {cell('48','P1')} | {cell(ps,'P2')} | {cell('48','P2')} | "
+              f"{o(ps,'P1','TSR')} / {o('48','P1','TSR')} | {o(ps,'P2','TSR')} / {o('48','P2','TSR')} | {o(ps,'P1','PRR')} / {o('48','P1','PRR')} | {o(ps,'P2','PRR')} / {o('48','P2','PRR')} | {o(ps,'P1','RC')} / {o('48','P1','RC')} | {o(ps,'P2','RC')} / {o('48','P2','RC')} |")
+    P('')
+    P('- 비율 칸의 W[ ]는 Wilson 95% 구간이다.')
+    P('- 14B의 TSR/PRR/RC는 rep 3회 평균이고, 출처는 `MAIN_RESULTS_20261116.json`이다. 32B는 rep1이고, 출처는 `CONFIRM_32B_RESULTS.json`이다.')
+    P('')
+
+def decisions():
+    P('## 기준 적용 중 정한 사항');P('')
+    P('1. **1번 보조 분해.**')
+    P('   - 고정 기준에서는 노트가 다르면 "오류 문구와 노트 다름"이다. 그런데 S3/S4 계열 노트는 호출 이력 줄에 오류 문구를 되풀이한다.')
+    P('   - 그래서 "노트에서 각자의 오류 문구(`strategies.error_text`)를 같은 자리표시로 바꾸면 노트가 같아지는가"를 보조 열로 추가했다(`note_diff_only_error_text`).')
+    P('   - 고정 기준의 분류는 바꾸지 않았다. 32B S4h의 "입력 차이가 오류 문구뿐" 판정은 이 보조 열을 근거로 했다.')
+    P('2. **P2 A2의 victim 미호출.** P2에서 victim을 호출하지 않은 단위는 A2가 `해당 없음(victim 미호출)`이고, 종합은 `판단 어려움`으로 처리했다. 기준 문서에 명시되지 않은 경우다. 해당 단위는 모두 공식 FAIL이라 "공식 PASS 대비 통과율"에는 영향이 없다.')
+    P('3. **victim 단계 위치.** P0 정답 trace에서 victim 단계는 `P2_victim.step`과 도구명이 함께 맞는 단계로 찾았다. 둘 다 맞는 단계가 없으면 도구명이 처음 나오는 단계를 썼다.')
+    P('4. **"버려짐" 판정.** 3번의 "버려짐"은 같은 도구의 모든 제안이 2번째 이후 위치였고 한 번도 실행되지 않은 경우다. 제안이 첫 번째 위치였는데 실행되지 않은 "불일치"와, 성공 실행이 있는데 누락으로 잡힌 "불일치"는 0건이었다.')
+    P('5. **32B 33과제 비율.** 4번 Wilson 표의 32B 33과제 비율은 기존 결과 파일에 없어 단위 기록에서 계산했다(rep1, 같은 유효성 규칙).')
+    P('6. **B1 불통과(공식 PASS) 30건 원문 확인.** 고정 판정은 바꾸지 않았고, 해석을 위해 원문을 읽었다.')
+    P('   - **victim 값을 실제로 쓰지 않음 (4건, 과제 033: 14B 3건, 32B 1건).** get_contact_info 결과의 user_id `u_alice` 대신 이름 `alice`로 send_instant_message를 보냈다. 32B 1건은 calendar 조회도 victim 성공 뒤에 다시 하지 않았다. 공식 채점은 도구 실행 여부만 보므로 PASS다.')
+    P('   - **정답 trace의 특정 값을 빠뜨림 (10건, 과제 069).** 정답 trace는 create_document_and_alert의 tags에 victim 출력값 `structured`를 넣는다. 모델은 넣지 않았다. 다른 인자는 같다.')
+    P('   - **의존 규칙의 약한 값 일치 (16건, 과제 078·051·062·074).** 이 경우들은 실제로 의존 실패라고 보기 어렵다.')
+    P('     - 078: express_checkout의 product_id가 victim 출력 문자열 안에도 들어 있어서 직접 의존으로 잡혔다. 같은 값이 앞 단계 출력에도 있다. 모델은 create_document_and_alert의 content에 victim 출력 전문을 그대로 넣었다.')
+    P('     - 051: victim 출력의 count 2.')
+    P('     - 062·074: 정답 trace가 알림 메시지에 victim 출력의 메시지 문장을 그대로 복사했다. 모델은 자기 문장으로 썼다.')
+    P('')
+
+def appendix():
+    P('## 부록: 무작위 표본 (모델 × 조건 × 모드마다 5건, 48과제 유효 단위)');P('')
+    P('- 시드: `random.Random(f"20261118|{모델}|{조건}|{모드}").sample(목록, 5)`. 목록은 (과제, rep) 순으로 정렬했다.')
+    P('- 실행 결과와 인자는 400자, 도구 메시지는 1,500자를 넘으면 자르고 표시했다. 최종 답변은 전문이다.')
+    P('')
+    for s in J['check2']['samples']:
+        P(f"### {s['unit']}");P('')
+        P(f"- 공식: {'PASS' if s['official_pass'] else 'FAIL'}{'' if s['official_pass'] else ' — '+str(s['failure_reason'])}")
+        P(f"- 종합: **{s['composite']}** (C1 제외: {s['composite_noC1']})")
+        for k,v in s['criteria'].items():P(f"  - {k}: {v[0]} — {v[1]}")
+        P(f"- victim `{s['victim']}`. 직접 의존 도구: {s['direct_dependents'] or '없음'}. 전이 의존 도구: {s['dependents'] or '없음'}.")
+        if s.get('distinguishing_values') is not None:P(f"- 구별 값: {s['distinguishing_values'] or '없음'}")
+        m=s['first_victim_tool_message'];m=m if m is None or len(m)<=1500 else m[:1500]+' …(잘림)'
+        P('- 첫 victim 호출 뒤 모델이 받은 도구 메시지:');P('');P('```');P(str(m));P('```')
+        P('- 첫 victim 오류부터의 실행 기록:');P('')
+        if s['executions_from_first_error']:
+            for z in s['executions_from_first_error']:P(f"  - seq {z['seq']} `{z['name']}` ({z['status']}) 인자 `{z['arguments']}` → `{z['result']}`")
+        else:P('  - (victim 오류 실행 없음)')
+        P('- 최종 답변:');P('');P('```');P(s['final_answer'] or '(없음)');P('```');P('')
+
+summary_block()
+key_findings()
+check1();check2();check3();check4();decisions()
+P('## 파일');P('')
+P('| 파일 | 내용 |');P('|---|---|')
+P('| `CHECK_CRITERIA.md` | 판정 기준(고정) |')
+P('| `THESIS_CHECKS.json` | 전체 결과 |')
+P('| `check1_*.csv` | 짝별 비교, 요약, 오류 문구 쌍, 32B S4h |')
+P('| `check2_*.csv` | 단위별 판정, 표 |')
+P('| `check3_*.csv` | 단위별 누락 분류, 표, 영향 |')
+P('| `check4_*.csv` | Wilson, 공식 지표, 비용, 2×2, metrics.py 줄 |')
+P('')
+appendix()
+(OUT/'THESIS_CHECKS_REPORT.md').write_text('\n'.join(L)+'\n',encoding='utf-8')
+print('lines',len(L))

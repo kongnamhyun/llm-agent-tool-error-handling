@@ -1,0 +1,40 @@
+{
+  "agent": {
+    "type": "openai",
+    "model": "glm-4.7-flash:q4_K_M",
+    "temperature": 0.0,
+    "max_tokens": 2048,
+    "api_key": "toolmaze-local-dummy-not-a-secret",
+    "base_url": "http://127.0.0.1:11436/v1",
+    "force_p0_prompt": false
+  },
+  "judge": {
+    "model": "offline-rule-only",
+    "temperature": 0.0,
+    "api_key": "toolmaze-local-dummy-not-a-secret",
+    "base_url": "http://127.0.0.1:11436/v1"
+  },
+  "execution": {
+    "max_rounds": 25,
+    "timeout_per_round": 1000,
+    "max_tool_calls": 25
+  },
+  "data": {
+    "task_dir": "<DATA_DIR>/c2_survey_20261124/data/perturbed_tasks/c2",
+    "output_dir": "<DATA_DIR>/c2_e2_20261204/m_glm/results",
+    "task_category": "c2",
+    "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+    "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+  },
+  "evaluation": {
+    "modes": [
+      "P0"
+    ],
+    "parallel": false,
+    "max_workers": 1,
+    "save_traces": true
+  },
+  "logging": {
+    "level": "INFO"
+  }
+}

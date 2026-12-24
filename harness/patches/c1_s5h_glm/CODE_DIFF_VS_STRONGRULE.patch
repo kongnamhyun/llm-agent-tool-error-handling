@@ -1,0 +1,184 @@
+--- ../../strongrule_c1_14b_20261123/integrity.py	2026-11-23 20:38:47.870222209 +0900
++++ integrity.py	2026-11-25 16:06:12.173046016 +0900
+@@ -78,8 +78,8 @@
+         f+=[f'RUN.json {k}={run.get(k)!r} != planned {v!r}' for k,v in expected.items() if run.get(k)!=v]
+         rp=f"rep{expected['rep']}"
+         from support import OUT
+-        rb=OUT/'results'/expected['strategy']/rp
+-        if dest!=OUT/expected['strategy']/expected['perturbation_mode']/rp/'runs'/expected['task_id']:f.append('unit directory is not the planned rep path')
++        rb=OUT/'results'/expected['phase']/expected['strategy']/rp   # model2: phase in path
++        if dest!=OUT/expected['phase']/expected['strategy']/expected['perturbation_mode']/rp/'runs'/expected['task_id']:f.append('unit directory is not the planned rep path')
+         if not (Path(run['inference_path']).is_relative_to(rb) and Path(run['evaluation_path']).is_relative_to(rb)):f.append('result files are not under the planned rep path')
+     led=read(dest/'CALL_LEDGER.json') if (dest/'CALL_LEDGER.json').exists() else None
+     if led is None:return ['CALL_LEDGER.json missing']
+@@ -110,6 +110,8 @@
+     expected=(OpenAIAgent._build_perturbation_system_message(None) if mode!='P0' and STR.official_prompt(strategy)
+               else OpenAIAgent._build_p0_system_message(None))
+     if not wire:f.append('no wire requests')
++    from support import REQUEST_EXTRA          # model2_glm47flash_20261125: 모든 wire 요청에 추론 비활성화 인자가 있어야 한다
++    if any(b.get(k)!=v for b in wire for k,v in REQUEST_EXTRA.items()):f.append('wire request without REQUEST_EXTRA (reasoning_effort none)')
+     if any(b['messages'][0].get('role')!='system' or b['messages'][0].get('content')!=expected for b in wire):f.append('system prompt differs from expected official prompt')
+     if strategy=='S0a':
+         if dl:f.append('S0a must not use StrategyAgent')
+--- ../../strongrule_c1_14b_20261123/strategy_observed.py	2026-11-23 20:38:25.865247818 +0900
++++ strategy_observed.py	2026-11-25 21:26:30.784688445 +0900
+@@ -8,7 +8,11 @@
+ Plan amendment 1 (2026-11-14): worker source hashes = frozen plan + frozen amendments (sources_in_force); resume entries record the amendments.
+ strongrule_c1_14b_20261123 (2026-11-23): copied from main_c1_14b_20261113 (after amendment 1). Changes: plan file EXPERIMENT_PLAN_S5H.json;
+ worker records harness_terminated / final_answer_source (S5h harness stop -> stop_reason HARNESS_TERMINATED); run/resume take a phase
+-('trial' or 'main') and run only the plan units of that phase with RUN_STATE_<phase>.json and UNIT_LOG_<phase>.jsonl; required mock files."""
++('trial' or 'main') and run only the plan units of that phase with RUN_STATE_<phase>.json and UNIT_LOG_<phase>.jsonl; required mock files.
++model2_glm47flash_20261125 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
++s5h_posthoc (2026-11-25): stop when a unit's wire responses carry reasoning keys or <think> text (reasoning_seen).
++phase is part of the unit directory and the results base (OUT/<phase>/<strategy>/<mode>/rep<k>/runs/<task>, OUT/results/<phase>/<strategy>/rep<k>) so that trial
++and main units never share a directory; the driver stops after a unit whose timeout_flags.unit_flags is flagged (status stopped_timeout_flag); mock file list."""
+ import argparse
+ import os
+ import importlib.metadata
+@@ -58,8 +62,8 @@
+     assert used==len(execd) and ri==len(retries),'every executed record must be a first-position proposal or a logged harness retry'
+     return ledger
+ 
+-def unit_dir(strategy,mode,tid,rep):return OUT/strategy/mode/f'rep{int(rep)}'/'runs'/tid
+-def results_base(strategy,rep):return OUT/'results'/strategy/f'rep{int(rep)}'
++def unit_dir(phase,strategy,mode,tid,rep):return OUT/phase/strategy/mode/f'rep{int(rep)}'/'runs'/tid
++def results_base(phase,strategy,rep):return OUT/'results'/phase/strategy/f'rep{int(rep)}'
+ def unit_key(u):return '/'.join(str(x) for x in u)
+ 
+ def amendments():
+@@ -87,7 +91,7 @@
+     assert tid in {t['task_id'] for t in d['tasks']} and mode in ('P0','P1','P2') and strategy in STR.STRATEGIES and rep in (1,2,3)   # S5h plan: trial tasks are plan tasks outside task_order
+     for name,value in sources_in_force(d).items():assert sha(Path(name))==value
+     for name,value in d['package_versions'].items():assert importlib.metadata.version(name)==value
+-    dest=unit_dir(strategy,mode,tid,rep);dest.mkdir(parents=True,exist_ok=True)
++    dest=unit_dir(phase,strategy,mode,tid,rep);dest.mkdir(parents=True,exist_ok=True)
+     marker=dest/'RUN.json';assert not marker.exists(),'Do not regenerate a started unit'
+     info=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,phase=phase,rep=rep,started_at=now(),status='started',fresh=True,model=MODEL,model_digest=DIGEST,
+               plan_sha256=sha(OUT/PLAN_FILE),judge_model_calls=0,common_environment_fault=False)
+@@ -105,7 +109,7 @@
+         sys.path.insert(0,str(REPO));install_execution_observer(sink,st)
+         from evaluation.utils import ResultSaver
+         from evaluation.core import JudgeSystem
+-        saver=ResultSaver(base_dir=str(results_base(strategy,rep)),model=MODEL,agent_type='fc',task_category='c1')
++        saver=ResultSaver(base_dir=str(results_base(phase,strategy,rep)),model=MODEL,agent_type='fc',task_category='c1')
+         assert not saver.inference_exists(tid,mode)
+         if strategy=='S0a':
+             from evaluation.scripts.run_eval import evaluate_single_task
+@@ -142,8 +146,28 @@
+         save(marker,info);print(json.dumps(info,ensure_ascii=False),flush=True)
+     return 2 if info.get('common_environment_fault') else 0
+ 
++def reasoning_seen(dest):
++    """s5h_posthoc(사용자 지시): wire 응답 본문에 reasoning/reasoning_content/thinking 키가 있거나 메시지 content에 <think> 또는 </think>가 있으면 그 목록을 돌려준다."""
++    import base64
++    def keys(x):
++        if isinstance(x,dict):
++            for k,v in x.items():
++                yield k
++                yield from keys(v)
++        elif isinstance(x,list):
++            for v in x:yield from keys(v)
++    hits=[]
++    for r in jsonl(dest/'wire_responses.jsonl'):
++        if 'body_base64' not in r:continue
++        try:b=json.loads(base64.b64decode(r['body_base64']))
++        except ValueError:continue
++        ks=[k for k in keys(b) if k in ('reasoning','reasoning_content','thinking')]
++        content=' '.join(str((c.get('message') or {}).get('content') or '') for c in b.get('choices',[]) if isinstance(c,dict))
++        if ks or '<think>' in content or '</think>' in content:hits.append(dict(wire_index=r.get('wire_index'),keys=ks,think_tag='<think>' in content or '</think>' in content))
++    return hits
++
+ def server_check(expected):
+-    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of qwen2.5:14b as frozen."""
++    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of MODEL as frozen."""
+     pid=expected['pid']
+     try:
+         cmd=Path(f'/proc/{pid}/cmdline').read_bytes();env=Path(f'/proc/{pid}/environ').read_bytes().split(b'\0')
+@@ -159,7 +183,7 @@
+     return None
+ 
+ MOCK_FILES=['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json',
+-            'MOCK_INTEGRITY_AMEND1_RESULTS.json','MOCK_S5H_RESULTS.json']
++            'MOCK_INTEGRITY_AMEND1_RESULTS.json','MOCK_S5H_RESULTS.json','MOCK_GATE_M2_RESULTS.json']
+ def run(resume=False,phase=None):
+     d=plan();assert phase in d['phases'],f'phase must be one of {d["phases"]}'
+     for f in MOCK_FILES:assert read(OUT/f)['all_passed']
+@@ -183,7 +207,7 @@
+         nonlocal prev
+         rec.update(seq=len(state['completed'])+1,predecessor=prev);state['completed'].append(rec);append(ulog,rec);prev=rec['unit']
+     for u in order:
+-        key=unit_key(u);phase,strategy,mode,tid,rep=u;dest=unit_dir(strategy,mode,tid,rep)
++        key=unit_key(u);phase,strategy,mode,tid,rep=u;dest=unit_dir(phase,strategy,mode,tid,rep)
+         if key in done:continue
+         if (dest/'RUN.json').exists():          # started earlier but never recorded (driver died): failure, never rerun
+             r=read(dest/'RUN.json')
+@@ -198,11 +222,16 @@
+                              cwd=OUT,env={'PATH':'/usr/bin:/bin','PYTHONHASHSEED':'0'},stdout=log,stderr=subprocess.STDOUT)
+         fails=[] if r.returncode else integrity_check(dest,strategy,expected=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,phase=phase,rep=rep))
+         outcome='OK' if not r.returncode and not fails else ('FAILED_ENVIRONMENT' if r.returncode else 'INTEGRITY_FAILURE')
++        from timeout_flags import unit_flags          # model2: timeout / re-request flag of this unit (raw records only)
++        tf=unit_flags(dest)
+         record(dict(unit=key,phase=phase,strategy=strategy,mode=mode,task_id=tid,rep=rep,started_at=start,finished_at=now(),exit_code=r.returncode,
+-                    integrity_failures=fails,outcome=outcome))
++                    integrity_failures=fails,outcome=outcome,timeout_flagged=tf['flagged']))
+         print(now(),'END',key,r.returncode,'INTEGRITY_FAIL' if fails else 'ok',flush=True)
+         if r.returncode:state.update(status='stopped_environment_fault',stop_detail=key);break
+         if fails:state.update(status='stopped_integrity_failure',stop_detail=key,integrity_failures=fails);break
++        if tf['flagged']:state.update(status='stopped_timeout_flag',stop_detail=key,timeout_flags=tf);break
++        rs=reasoning_seen(dest)                    # s5h_posthoc: 추론 필드나 <think> 텍스트가 나오면 멈춘다
++        if rs:state.update(status='stopped_reasoning_seen',stop_detail=key,reasoning_hits=rs);break
+     else:state['status']='completed'
+     state.pop('current',None);state['finished_at']=now();save(sp,state)
+ 
+--- ../../strongrule_c1_14b_20261123/support.py	2026-11-23 20:38:14.844758036 +0900
++++ support.py	2026-11-25 21:23:42.802497093 +0900
+@@ -8,11 +8,13 @@
+ from datetime import datetime, timezone
+ 
+ OUT=Path(__file__).resolve().parent
+-ROOT=OUT.parent
++ROOT=Path('<DATA_DIR>')   # s5h_posthoc: 하위 폴더라 고정(confirm_c1_32b와 같은 방식)
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+-DIGEST='7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6'
++DIGEST='4475827791a269b02c8ec49b1c3bc1abb5846bacf3fae015b75d33986322d8f6'   # model2_glm47flash_20261125: glm-4.7-flash:q4_K_M
++MODEL_NAME='glm-4.7-flash:q4_K_M'
++REQUEST_EXTRA={'reasoning_effort':'none'}   # model2_glm47flash_20261125: 사용자 결정(2026-11-25) 추론 비활성화. Ollama v0.23.2 openai.go 625-653행: "none" → think=false
+ EXCLUDED={f'C1_task_{i:03d}' for i in range(1,19)}|{'C1_task_089'}
+ 
+ def now(): return datetime.now(timezone.utc).isoformat()
+@@ -24,10 +26,10 @@
+ def append(p,v):
+     with p.open('a') as f: f.write(json.dumps(v,ensure_ascii=False,allow_nan=False)+'\n')
+ def jsonl(p): return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+-PLAN_FILE='EXPERIMENT_PLAN_S5H.json'        # strongrule_c1_14b_20261123: plan file name given by the user instruction (2026-11-23)
++PLAN_FILE='EXPERIMENT_PLAN_S5H_POSTHOC.json'   # model2_glm47flash_20261125/s5h_posthoc (사후 추가)
+ def plan():
+     p=OUT/PLAN_FILE
+-    assert sha(p)==(OUT/'EXPERIMENT_PLAN_S5H.sha256').read_text().strip()
++    assert sha(p)==(OUT/PLAN_FILE.replace('.json','.sha256')).read_text().strip()
+     d=read(p)
+     assert sha(OUT/'local_config.json')==d['config_sha256']
+     for task in d['tasks']:
+--- ../../strongrule_c1_14b_20261123/official_observed.py	2026-11-12 15:04:37.073859440 +0900
++++ official_observed.py	2026-11-25 16:06:12.173046016 +0900
+@@ -21,7 +21,8 @@
+ import traceback
+ from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
+ 
+-MODEL='qwen2.5:14b'
++from support import MODEL_NAME
++MODEL=MODEL_NAME      # model2_glm47flash_20261125
+ 
+ def install_observer(sink,context_probe=None):
+     """Replace openai.OpenAI with a recording subclass of the CURRENT openai.OpenAI. Must run before importing evaluation.*"""
+@@ -49,6 +50,8 @@
+             self._client.event_hooks['response'].append(on_response)
+             original=self.chat.completions.create
+             def observed(**request):
++                from support import REQUEST_EXTRA      # model2_glm47flash_20261125: 추론 비활성화 인자를 모든 요청에 더한다(기록되는 request에도 들어간다)
++                request={**request,**REQUEST_EXTRA}
+                 st['request_index']+=1;idx=st['request_index']
+                 sink('requests',dict(at=now(),request_index=idx,request=copy.deepcopy(request)))
+                 begin=time.perf_counter()

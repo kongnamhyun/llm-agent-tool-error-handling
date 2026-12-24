@@ -1,0 +1,369 @@
+# main_c1_14b_20261113 vs strategies_v2_20261112 (copied files). Byte-identical copies:
+#   identical: support.py
+#   identical: prepare.py
+#   identical: env_check.py
+#   identical: official_observed.py
+#   identical: mock_official.py
+#   identical: mock_p1.py
+#   identical: mock_p2.py
+#   identical: safety_review.py
+#   identical: holdout_functions.py
+#   identical: strategies.py
+#   identical: mock_strategies.py
+#   identical: nondeterminism.py
+#   aux_metrics_reference.py = byte copy of strategies_dev_20261112/report_dev.py: identical
+# New files: freeze_main.py, mock_rep.py
+--- strategies_v2/strategy_observed.py
++++ main/strategy_observed.py
+@@ -1,9 +1,12 @@
+-"""Strategy runner (S0a..S4, S1h..S4h) with the unchanged observation wrapper of official_observed.py.
++"""Main-experiment runner (S0a..S4, S1h..S4h; units with rep) with the unchanged observation wrapper of official_observed.py.
+ S0a -> official evaluate_single_task (unchanged path); S0b..S4 -> strategies.run_strategy (StrategyAgent/StrategyEngine).
+ Records per run (OUT/<strategy>/<mode>/runs/<task>/): requests/responses/wire_*/proposals/executed/inspections (observer),
+ harness_retries.jsonl (auto retries with cause), delivered_tool_messages.jsonl (body + note actually sent), CALL_LEDGER.json.
+-Copied from strategies_dev_20261112; v2 adds S1h..S4h through strategies.STRATEGIES only."""
++Copied from strategies_v2_20261112. main_c1_14b_20261113 adds: unit = (phase, strategy, mode, task, rep) with rep in the path
++(OUT/<strategy>/<mode>/rep<k>/runs/<task>/, results OUT/results/<strategy>/rep<k>/), server check before every unit, predecessor log,
++interrupted units recorded as failures (never rerun), explicit resume only. Worker body otherwise unchanged."""
+ import argparse
++import os
+ import importlib.metadata
+ import json
+ from pathlib import Path
+@@ -11,6 +14,7 @@
+ import sys
+ import time
+ import traceback
++import urllib.request
+ from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
+ from official_observed import install_observer,install_execution_observer,MODEL
+ from integrity import check as integrity_check
+@@ -50,14 +54,20 @@
+     assert used==len(execd) and ri==len(retries),'every executed record must be a first-position proposal or a logged harness retry'
+     return ledger
+ 
+-def worker(strategy,mode,tid):
++def unit_dir(strategy,mode,tid,rep):return OUT/strategy/mode/f'rep{int(rep)}'/'runs'/tid
++def results_base(strategy,rep):return OUT/'results'/strategy/f'rep{int(rep)}'
++def unit_key(u):return '/'.join(str(x) for x in u)
++
++def worker(phase,strategy,mode,tid,rep):
+     import strategies as STR
+-    d=plan();assert tid in d['task_order'] and mode in ('P0','P1','P2') and strategy in STR.STRATEGIES
++    rep=int(rep)
++    d=plan();assert [phase,strategy,mode,tid,rep] in d['run_order_list'],'unit not in frozen plan'
++    assert tid in d['task_order'] and mode in ('P0','P1','P2') and strategy in STR.STRATEGIES and rep in (1,2,3)
+     for name,value in d['source_sha256'].items():assert sha(Path(name))==value
+     for name,value in d['package_versions'].items():assert importlib.metadata.version(name)==value
+-    dest=OUT/strategy/mode/'runs'/tid;dest.mkdir(parents=True,exist_ok=True)
+-    marker=dest/'RUN.json';assert not marker.exists(),'Do not regenerate a started task'
+-    info=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,started_at=now(),status='started',fresh=True,model=MODEL,model_digest=DIGEST,
++    dest=unit_dir(strategy,mode,tid,rep);dest.mkdir(parents=True,exist_ok=True)
++    marker=dest/'RUN.json';assert not marker.exists(),'Do not regenerate a started unit'
++    info=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,phase=phase,rep=rep,started_at=now(),status='started',fresh=True,model=MODEL,model_digest=DIGEST,
+               plan_sha256=sha(OUT/'EXPERIMENT_PLAN.json'),judge_model_calls=0,common_environment_fault=False)
+     with marker.open('x') as f:json.dump(info,f,ensure_ascii=False,indent=2)
+     guard=install_guard(11436);begin=time.perf_counter()
+@@ -73,7 +83,7 @@
+         sys.path.insert(0,str(REPO));install_execution_observer(sink,st)
+         from evaluation.utils import ResultSaver
+         from evaluation.core import JudgeSystem
+-        saver=ResultSaver(base_dir=str(OUT/'results'/strategy),model=MODEL,agent_type='fc',task_category='c1')
++        saver=ResultSaver(base_dir=str(results_base(strategy,rep)),model=MODEL,agent_type='fc',task_category='c1')
+         assert not saver.inference_exists(tid,mode)
+         if strategy=='S0a':
+             from evaluation.scripts.run_eval import evaluate_single_task
+@@ -107,27 +117,68 @@
+         save(marker,info);print(json.dumps(info,ensure_ascii=False),flush=True)
+     return 2 if info.get('common_environment_fault') else 0
+ 
+-def run():
++def server_check(expected):
++    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of qwen2.5:14b as frozen."""
++    pid=expected['pid']
++    try:
++        cmd=Path(f'/proc/{pid}/cmdline').read_bytes();env=Path(f'/proc/{pid}/environ').read_bytes().split(b'\0')
++    except OSError as e:return f'server pid {pid} not available: {e}'
++    if b'ollama' not in cmd or b'serve' not in cmd:return f'pid {pid} is not ollama serve'
++    if ('CUDA_VISIBLE_DEVICES='+expected['gpu']).encode() not in env:return 'CUDA_VISIBLE_DEVICES differs from frozen GPU'
++    try:
++        op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
++        with op.open('http://127.0.0.1:11436/api/tags',timeout=10) as f:tags=json.load(f)
++    except Exception as e:return f'/api/tags failed: {type(e).__name__}: {e}'
++    dg=[m.get('digest') for m in tags.get('models',[]) if m.get('name')==MODEL]
++    if dg!=[DIGEST]:return f'model digest differs: {dg}'
++    return None
++
++def run(resume=False):
+     d=plan()
+-    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json']:assert read(OUT/f)['all_passed']
+-    assert not (OUT/'RUN_STATE.json').exists(),'Never rerun started experiment'
++    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json']:assert read(OUT/f)['all_passed']
+     head=subprocess.check_output(['git','--no-optional-locks','-C',str(REPO),'rev-parse','HEAD'],text=True).strip()
+     assert head==d['commit'] and not subprocess.check_output(['git','--no-optional-locks','-C',str(REPO),'status','--porcelain'],text=True).strip()
+-    order=[tuple(x) for x in d['run_order_list']]
+-    state=dict(started_at=now(),status='running',planned=['/'.join(x) for x in order],completed=[]);save(OUT/'RUN_STATE.json',state)
+-    for strategy,mode,tid in order:
+-        dest=OUT/strategy/mode/'runs'/tid;dest.mkdir(parents=True,exist_ok=True)
+-        state['current']=f'{strategy}/{mode}/{tid}';save(OUT/'RUN_STATE.json',state);print(now(),'START',strategy,mode,tid,flush=True)
++    order=[tuple(x) for x in d['run_order_list']];sp=OUT/'RUN_STATE.json'
++    if resume:
++        state=read(sp);assert state['status']!='completed'
++        if state['status']=='running':   # only if the previous driver is gone (e.g. reboot)
++            p=Path(f"/proc/{state['driver_pid']}/cmdline")
++            assert not (p.exists() and b'strategy_observed.py' in p.read_bytes()),'previous driver still running'
++        state.setdefault('resumes',[]).append(dict(at=now(),driver_pid=os.getpid(),previous_status=state['status'],previous_stop_detail=state.get('stop_detail')))
++        state.update(status='running',driver_pid=os.getpid());state.pop('stop_detail',None)
++    else:
++        assert not sp.exists(),'Never rerun started experiment (use explicit resume after approval)'
++        state=dict(started_at=now(),status='running',driver_pid=os.getpid(),plan_sha256=sha(OUT/'EXPERIMENT_PLAN.json'),planned=len(order),completed=[])
++    save(sp,state)
++    done={c['unit'] for c in state['completed']};prev=state['completed'][-1]['unit'] if state['completed'] else None
++    def record(rec):
++        nonlocal prev
++        rec.update(seq=len(state['completed'])+1,predecessor=prev);state['completed'].append(rec);append(OUT/'UNIT_LOG.jsonl',rec);prev=rec['unit']
++    for u in order:
++        key=unit_key(u);phase,strategy,mode,tid,rep=u;dest=unit_dir(strategy,mode,tid,rep)
++        if key in done:continue
++        if (dest/'RUN.json').exists():          # started earlier but never recorded (driver died): failure, never rerun
++            r=read(dest/'RUN.json')
++            record(dict(unit=key,phase=phase,strategy=strategy,mode=mode,task_id=tid,rep=rep,outcome='FAILED_INTERRUPTED',run_status=r.get('status'),recorded_at=now()))
++            save(sp,state);continue
++        err=server_check(d['server'])
++        if err:state.update(status='stopped_server_check_failed',stop_detail=err);break
++        state['current']=key;save(sp,state);start=now();print(start,'START',key,flush=True)
++        dest.mkdir(parents=True,exist_ok=True)
+         with (dest/'stdout.log').open('x') as log:
+-            r=subprocess.run([str(ROOT/'.venv/bin/python'),'-B','-s',str(OUT/'strategy_observed.py'),'worker',strategy,mode,tid],
++            r=subprocess.run([str(ROOT/'.venv/bin/python'),'-B','-s',str(OUT/'strategy_observed.py'),'worker',phase,strategy,mode,tid,str(rep)],
+                              cwd=OUT,env={'PATH':'/usr/bin:/bin','PYTHONHASHSEED':'0'},stdout=log,stderr=subprocess.STDOUT)
+-        fails=[] if r.returncode else integrity_check(dest,strategy)
+-        state['completed'].append(dict(strategy=strategy,mode=mode,task_id=tid,exit_code=r.returncode,integrity_failures=fails));print(now(),'END',strategy,mode,tid,r.returncode,'INTEGRITY_FAIL' if fails else 'ok',flush=True)
+-        if r.returncode:state['status']='stopped_environment_fault';break
+-        if fails:state['status']='stopped_integrity_failure';state['integrity_failures']=fails;break
++        fails=[] if r.returncode else integrity_check(dest,strategy,expected=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,phase=phase,rep=rep))
++        outcome='OK' if not r.returncode and not fails else ('FAILED_ENVIRONMENT' if r.returncode else 'INTEGRITY_FAILURE')
++        record(dict(unit=key,phase=phase,strategy=strategy,mode=mode,task_id=tid,rep=rep,started_at=start,finished_at=now(),exit_code=r.returncode,
++                    integrity_failures=fails,outcome=outcome))
++        print(now(),'END',key,r.returncode,'INTEGRITY_FAIL' if fails else 'ok',flush=True)
++        if r.returncode:state.update(status='stopped_environment_fault',stop_detail=key);break
++        if fails:state.update(status='stopped_integrity_failure',stop_detail=key,integrity_failures=fails);break
+     else:state['status']='completed'
+-    state['finished_at']=now();save(OUT/'RUN_STATE.json',state)
++    state.pop('current',None);state['finished_at']=now();save(sp,state)
+ 
+ if __name__=='__main__':
+-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','worker']);p.add_argument('rest',nargs='*');a=p.parse_args()
+-    run() if a.action=='run' else sys.exit(worker(*a.rest))
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','resume','worker']);p.add_argument('rest',nargs='*');a=p.parse_args()
++    if a.action=='worker':sys.exit(worker(*a.rest))
++    run(resume=a.action=='resume')
+--- strategies_v2/integrity.py
++++ main/integrity.py
+@@ -6,10 +6,18 @@
+ from support import read,jsonl
+ import strategies as STR
+ 
+-def check(dest,strategy):
++def check(dest,strategy,expected=None):
+     f=[]
+     run=read(dest/'RUN.json')
+     if run.get('status')!='finished':return [f"run status {run.get('status')}: {run.get('error')}"]
++    # main: the unit recorded in RUN.json must be the planned unit (task, strategy, mode, phase, rep) and its paths must carry rep<k>
++    if expected:
++        f+=[f'RUN.json {k}={run.get(k)!r} != planned {v!r}' for k,v in expected.items() if run.get(k)!=v]
++        rp=f"rep{expected['rep']}"
++        from support import OUT
++        rb=OUT/'results'/expected['strategy']/rp
++        if dest!=OUT/expected['strategy']/expected['perturbation_mode']/rp/'runs'/expected['task_id']:f.append('unit directory is not the planned rep path')
++        if not (Path(run['inference_path']).is_relative_to(rb) and Path(run['evaluation_path']).is_relative_to(rb)):f.append('result files are not under the planned rep path')
+     led=read(dest/'CALL_LEDGER.json') if (dest/'CALL_LEDGER.json').exists() else None
+     if led is None:return ['CALL_LEDGER.json missing']
+     execd=jsonl(dest/'executed.jsonl');retries=jsonl(dest/'harness_retries.jsonl');dl=jsonl(dest/'delivered_tool_messages.jsonl')
+--- strategies_v2/local_config.json
++++ main/local_config.json
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/strategies_v2_20261112/data/c1",
+-    "output_dir": "<DATA_DIR>/strategies_v2_20261112/results",
++    "task_dir": "<DATA_DIR>/main_c1_14b_20261113/data/c1",
++    "output_dir": "<DATA_DIR>/main_c1_14b_20261113/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+# mock_rep.py vs its attempt1 (check-only fix):
+--- mock_rep_attempt1.py
++++ mock_rep.py
+@@ -34,12 +34,13 @@
+         [('S0a','P0',t) for t in tasks] if b[0]=='P0_baseline' else [(c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks]) for b in bl)
+     mains=[[tuple(u[1:4]) for u in o if u[0]=='main' and u[4]==r] for r in (1,2,3)]
+     dirs={SO.unit_dir(u[1],u[2],u[3],u[4]) for u in o};bases={(u[1],u[4]):SO.results_base(u[1],u[4]) for u in o}
++    # attempt1 check bug: result_bases_unique expected 11*3; P0_baseline uses S0a, so 10 strategies x 3 reps = 30
+     case('order',dict(total_3024=len(o)==3024,unique=len(set(keys))==3024,deterministic=o==o2,
+                       blocks=bl==[('P0_baseline',1),('P0_baseline',2),('P0_baseline',3),('main',1),('main',2),('main',3)],
+                       phase_counts=(phases.count('P0_baseline'),phases.count('main'))==(144,2880),each_unit_once_per_block=per_block_ok,
+                       permutations_differ=mains[0]!=mains[1]!=mains[2] and mains[0]!=mains[2],
+                       unit_dirs_unique=len(dirs)==3024,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
+-                      result_bases_unique=len(set(bases.values()))==len(bases)==11*3),first_units=[SO.unit_key(u) for u in o[:3]])
++                      result_bases_unique=len(set(bases.values()))==len(bases)==10*3),first_units=[SO.unit_key(u) for u in o[:3]])
+     # 2. ResultSaver rep base (scratch)
+     import sys
+     sys.path.insert(0,str(support.REPO))
+# launch_main.sh: created after the plan freeze (not in plan source hashes); content unchanged since creation, checked with bash -n and test -x before launch.
+
+# ===== Plan amendment 1 (2026-11-14), after seq 760 stopped with stopped_integrity_failure =====
+# Reason: integrity.py searched the WHOLE official trace for "[HARNESS NOTE]". In main/S4/P1/C1_task_070/rep1 the model copied the
+#   delivered tool message (raw error + S4 note, byte-identical to the template) into its own response content (wire response 3);
+#   the official agent recorded that model text as assistant content/thought. Tool results in the trace carried no note.
+#   Diagnosis (A, check definition did not anticipate model echo): DIAGNOSIS_INTEGRITY_070.md. Approved by the user on 2026-11-14.
+# Change 1 integrity.py: whole-trace search replaced by note_audit (i) note in non-assistant messages/other trace fields -> failure;
+#   (ii) note in assistant content/thought/tool_call args must equal a model wire response after a note-bearing tool message was delivered,
+#   else failure; allowed cases are model_echoed_note flags (echo_flags); (iii) S0a/S0b: any note text -> failure. All other checks unchanged.
+# Change 2 strategy_observed.py: worker verifies sources_in_force (frozen plan source hashes + frozen EXPERIMENT_PLAN_AMENDMENT_<n>.json,
+#   each checked against its .sha256 and the base plan sha); resume entries also record next_seq and amendment shas. Run order, unit
+#   execution, server check, stop rules and the worker body are otherwise unchanged.
+# Unchanged: strategies.py (templates, conditions), official_observed.py and the model-call path, support.py, freeze_main.py, EXPERIMENT_PLAN.json.
+# Pre-amendment byte copies: integrity_pre_amend1.py.txt, strategy_observed_pre_amend1.py.txt (sha = frozen plan source hashes).
+# New files: mock_integrity_amend1.py (positive/negative controls), integrity_recheck_20261114.py (old+new check over 760 units),
+#   freeze_amend1.py (freezes EXPERIMENT_PLAN_AMENDMENT_1.json). Previous mock outputs kept as *_pre_amend1 (moved, bytes verified).
+--- pre_amend1/integrity.py
++++ amend1/integrity.py
+@@ -1,11 +1,72 @@
+ """Per-run record integrity check (called by strategy_observed.run after every worker). Any failure stops the run loop.
+-Checks only that the implementation recorded and delivered what it should; it never inspects or alters model behaviour."""
++Checks only that the implementation recorded and delivered what it should; it never inspects or alters model behaviour.
++Plan amendment 1 (2026-11-14): the whole-trace note search is replaced by note_audit (i)(ii)(iii); model echoes of a delivered note are flags."""
+ import base64
+ import json
+ from pathlib import Path
+ from support import read,jsonl
+ import strategies as STR
+ 
++NO_NOTE_CONDITIONS=('S0a','S0b')
++
++def _strings(x,path=''):
++    if isinstance(x,str):yield path,x
++    elif isinstance(x,dict):
++        for k,v in x.items():yield from _strings(v,f'{path}.{k}' if path else str(k))
++    elif isinstance(x,list):
++        for i,v in enumerate(x):yield from _strings(v,f'{path}[{i}]')
++
++def _wire_pairs(dest):
++    """(wire_index, request body, response message) pairs; a response is paired with the request of the same wire_index."""
++    reqs={r['wire_index']:json.loads(base64.b64decode(r['body_base64'])) for r in jsonl(dest/'wire_requests.jsonl')}
++    out=[]
++    for r in jsonl(dest/'wire_responses.jsonl'):
++        try:msg=json.loads(base64.b64decode(r['body_base64']))['choices'][0]['message']
++        except Exception:msg={}
++        out.append((r['wire_index'],reqs.get(r['wire_index']),msg))
++    return out
++
++def note_audit(dest,strategy,trace=None):
++    """Plan amendment 1 (2026-11-14, DIAGNOSIS_INTEGRITY_070.md). Returns (failures, flags) for harness-note text in the official trace.
++    (i)  note text in any non-assistant message (tool, user, ...) or any other trace field -> failure (the trace must keep raw results only);
++    (ii) note text in an assistant message is allowed only as model-generated text: the string field (content or metadata.thought) must be
++         byte-identical to the content of a wire response whose request had already delivered a note-bearing tool message (for tool_call
++         arguments: same name and parsed arguments as a tool call of such a response); otherwise -> failure. Allowed cases -> flag model_echoed_note;
++    (iii) no-note conditions (S0a, S0b): any note text in the trace -> failure."""
++    N=STR.NOTE_PREFIX
++    if trace is None:trace=read(Path(read(dest/'RUN.json')['inference_path']))
++    if N not in json.dumps(trace,ensure_ascii=False):return [],[]
++    if strategy in NO_NOTE_CONDITIONS:return [f'note text found in official trace of no-note condition {strategy}'],[]
++    f=[];flags=[]
++    for k,v in trace.items():
++        if k!='messages' and N in json.dumps(v,ensure_ascii=False):f.append(f'note text in official trace field {k}')
++    pairs=_wire_pairs(dest)
++    after_note=[(w,msg) for w,req,msg in pairs if req and any(m.get('role')=='tool' and N in str(m.get('content')) for m in req['messages'])]
++    for i,m in enumerate(trace['messages']):
++        if N not in json.dumps(m,ensure_ascii=False):continue
++        if m.get('role')!='assistant':f.append(f"note text in official trace {m.get('role')} message[{i}]");continue
++        hits=[(p,s) for p,s in _strings(m) if N in s]
++        if not hits:
++            f.append(f'note text in official trace assistant message[{i}] outside a string value')
++        for p,s in hits:
++            if p in ('content','metadata.thought'):
++                src=[w for w,msg in after_note if msg.get('content')==s]
++            elif p.startswith('tool_call.'):
++                tc=m['tool_call'];src=[]
++                for w,msg in after_note:
++                    for c in msg.get('tool_calls') or []:
++                        try:same=c['function']['name']==tc.get('name') and json.loads(c['function']['arguments'] or '{}')==tc.get('arguments')
++                        except (ValueError,KeyError,TypeError):same=False
++                        if same:src.append(w)
++            else:src=[]
++            if src:flags.append(dict(flag='model_echoed_note',trace_message=i,field=p,wire_index=src[0]))
++            else:f.append(f'note text in official trace assistant message[{i}].{p} not traceable to a model response after a delivered note')
++    return f,flags
++
++def echo_flags(dest,strategy):
++    """model_echoed_note flags of a finished unit (empty when the unit has failures from note_audit)."""
++    fails,flags=note_audit(dest,strategy);return [] if fails else flags
++
+ def check(dest,strategy,expected=None):
+     f=[]
+     run=read(dest/'RUN.json')
+@@ -25,7 +86,7 @@
+     tcalls=[m for m in trace['messages'] if m.get('type')=='tool_call'];tres=[m['content'] for m in trace['messages'] if m.get('role')=='tool']
+     if len(tcalls)!=len(execd):f.append(f'trace tool_calls {len(tcalls)} != executed {len(execd)}')
+     if tres!=[e['result'] for e in execd]:f.append('trace tool results differ from executed raw results')
+-    if STR.NOTE_PREFIX in json.dumps(trace,ensure_ascii=False):f.append('note text found in official trace')
++    f+=note_audit(dest,strategy,trace)[0]      # plan amendment 1 (2026-11-14): replaces the whole-trace note search, see note_audit
+     if any(not e.get('perturbation_status') for e in execd):f.append('missing perturbation_status')
+     model_exec=[r for r in led if r.get('origin')=='model_proposal' and r.get('executed')]
+     retry_rows=[r for r in led if r.get('origin')=='harness_auto_retry']
+--- pre_amend1/strategy_observed.py
++++ amend1/strategy_observed.py
+@@ -4,7 +4,8 @@
+ harness_retries.jsonl (auto retries with cause), delivered_tool_messages.jsonl (body + note actually sent), CALL_LEDGER.json.
+ Copied from strategies_v2_20261112. main_c1_14b_20261113 adds: unit = (phase, strategy, mode, task, rep) with rep in the path
+ (OUT/<strategy>/<mode>/rep<k>/runs/<task>/, results OUT/results/<strategy>/rep<k>/), server check before every unit, predecessor log,
+-interrupted units recorded as failures (never rerun), explicit resume only. Worker body otherwise unchanged."""
++interrupted units recorded as failures (never rerun), explicit resume only. Worker body otherwise unchanged.
++Plan amendment 1 (2026-11-14): worker source hashes = frozen plan + frozen amendments (sources_in_force); resume entries record the amendments."""
+ import argparse
+ import os
+ import importlib.metadata
+@@ -58,12 +59,30 @@
+ def results_base(strategy,rep):return OUT/'results'/strategy/f'rep{int(rep)}'
+ def unit_key(u):return '/'.join(str(x) for x in u)
+ 
++def amendments():
++    """Frozen plan amendments EXPERIMENT_PLAN_AMENDMENT_<n>.json (n=1,2,...), each verified against its .sha256 file and the base plan sha."""
++    out=[];n=1
++    while (OUT/f'EXPERIMENT_PLAN_AMENDMENT_{n}.json').exists():
++        p=OUT/f'EXPERIMENT_PLAN_AMENDMENT_{n}.json';h=sha(p)
++        assert h==(OUT/f'EXPERIMENT_PLAN_AMENDMENT_{n}.sha256').read_text().strip(),f'amendment {n} sha mismatch'
++        a=read(p);assert a['base_plan_sha256']==sha(OUT/'EXPERIMENT_PLAN.json') and a['amendment']==n
++        out.append(dict(n=n,path=str(p),sha256=h,data=a));n+=1
++    return out
++
++def sources_in_force(d):
++    """Source hashes of the frozen plan with the frozen amendments applied in order (plan amendment 1, 2026-11-14)."""
++    src=dict(d['source_sha256'])
++    for a in amendments():
++        for k,v in a['data']['previous_source_sha256'].items():assert src.get(k)==v,f"amendment {a['n']}: previous hash of {k} differs"
++        src.update(a['data']['new_source_sha256'])
++    return src
++
+ def worker(phase,strategy,mode,tid,rep):
+     import strategies as STR
+     rep=int(rep)
+     d=plan();assert [phase,strategy,mode,tid,rep] in d['run_order_list'],'unit not in frozen plan'
+     assert tid in d['task_order'] and mode in ('P0','P1','P2') and strategy in STR.STRATEGIES and rep in (1,2,3)
+-    for name,value in d['source_sha256'].items():assert sha(Path(name))==value
++    for name,value in sources_in_force(d).items():assert sha(Path(name))==value
+     for name,value in d['package_versions'].items():assert importlib.metadata.version(name)==value
+     dest=unit_dir(strategy,mode,tid,rep);dest.mkdir(parents=True,exist_ok=True)
+     marker=dest/'RUN.json';assert not marker.exists(),'Do not regenerate a started unit'
+@@ -144,7 +163,8 @@
+         if state['status']=='running':   # only if the previous driver is gone (e.g. reboot)
+             p=Path(f"/proc/{state['driver_pid']}/cmdline")
+             assert not (p.exists() and b'strategy_observed.py' in p.read_bytes()),'previous driver still running'
+-        state.setdefault('resumes',[]).append(dict(at=now(),driver_pid=os.getpid(),previous_status=state['status'],previous_stop_detail=state.get('stop_detail')))
++        state.setdefault('resumes',[]).append(dict(at=now(),driver_pid=os.getpid(),previous_status=state['status'],previous_stop_detail=state.get('stop_detail'),
++                                                   next_seq=len(state['completed'])+1,amendments=[dict(n=a['n'],sha256=a['sha256']) for a in amendments()]))
+         state.update(status='running',driver_pid=os.getpid());state.pop('stop_detail',None)
+     else:
+         assert not sp.exists(),'Never rerun started experiment (use explicit resume after approval)'

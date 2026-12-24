@@ -1,0 +1,465 @@
+--- ../model2_glm47flash_20261125/evaluation_prompt_check.py	2026-11-25 16:06:12.169045882 +0900
++++ evaluation_prompt_check.py	2026-11-26 17:13:58.173003892 +0900
+@@ -12,7 +12,7 @@
+     import strategies as STR
+     from evaluation.agents.openai_agent import OpenAIAgent
+     A,_=STR.make_classes()
+-    kw=dict(model='glm-4.7-flash:q4_K_M',api_key='toolmaze-local-dummy-not-a-secret',base_url='http://127.0.0.1:11436/v1',temperature=0.0,max_tokens=2048)
++    kw=dict(model='nemotron-3-nano:30b-a3b-q4_K_M',api_key='toolmaze-local-dummy-not-a-secret',base_url='http://127.0.0.1:11436/v1',temperature=0.0,max_tokens=2048)
+     out={}
+     for mode in ('P1','P2'):
+         agents={'S0a':OpenAIAgent(**kw),'S2h':A(strategy='S2h',**kw),'S4h':A(strategy='S4h',**kw),'S5h':A(strategy='S5h',**kw)}
+--- ../model2_glm47flash_20261125/freeze_m2.py	2026-11-25 16:06:33.377760548 +0900
++++ freeze_m2.py	2026-11-26 17:14:25.785982747 +0900
+@@ -1,13 +1,10 @@
+-"""GLM-4.7-Flash(glm-4.7-flash:q4_K_M) C1 실험 계획 고정 (2026-11-25 승인; 설계는 model2_mistral_tmpl_20261125 계획과 같다. 요청에 reasoning_effort none 추가). 설계는 confirm_c1_32b_20261116과 같다(S0a·S2h·S4h, rep1, 336단위).
+-이전 머리말(복사 원본): (2026-11-25 사용자 지시: 사전 지정 대체 모델, 2단계 1~4절 그대로 적용). 네트워크·모델 호출 없음.
+-strongrule_c1_14b_20261123/freeze_s5h.py를 바탕으로 한다. 설정·과제·조건 정의는 Qwen 14B 본실험·S5h와 같고, 모델만 다르다.
+-- 모델: glm-4.7-flash:q4_K_M (digest 5a408ab5…), Ollama 0.23.2, 같은 서버(PID <PID>, <GPU_UUID>)
+-- 단위 (phase, strategy, mode, task, rep). 경로에 phase가 들어간다(OUT/<phase>/<strategy>/<mode>/rep<k>/runs/<task>)
+-  - 'trial'(연결 검사): S0a·S2h × P0·P1·P2 × C1_task_019·020 × rep1 = 12단위, 고정 순서. 본 실행과 합치지 않는다
+-  - 'P0_baseline': S0a × P0 × 48과제(C1_task_031~078) × rep1~3 = 144단위
+-  - 'main': S0a·S2h·S4h·S5h × P1·P2 × 48과제 × rep1~3 = 1,152단위
+-  - P0_baseline과 main은 각각 rep 블록 1, 2, 3을 차례로 돌고, 블록 안은 random.Random(f'{SEED}|{phase}|rep{rep}') 순열이다
+-- 실행 순서: warm-up(로드 전용) → trial → trial_gate(통과 기준 1~6과 소요 시간 24시간 이내) → warm-up → P0_baseline → main
++"""Nemotron 3 Nano 30B(nemotron-3-nano:30b-a3b-q4_K_M) C1 실험 계획 고정 (2026-11-26 사용자 지시). 네트워크·모델 호출 없음.
++model2_glm47flash_20261125/freeze_m2.py를 바탕으로 한다. 하네스·설정은 GLM 본 실험과 같다(요청에 reasoning_effort none, 실행 중 추론 정지 규칙 포함).
++- 단위 (phase, strategy, mode, task, rep). 경로에 phase가 들어간다.
++  - 'trial'(연결 검사): S0a·S2h × P0·P1·P2 × C1_task_019·020 × rep1 = 12단위, 고정 순서. 기준 1~9는 GLM과 같다.
++  - 'P0_baseline': S0a × P0 × 48과제 × rep1 = 48단위
++  - 'main': S0a·S2h·S4h·S5h × P1·P2 × 48과제 × rep1 = 384단위(S5h를 처음부터 포함, strongrule_c1_14b_20261123 strategies.py와 바이트 동일)
++- 실행 순서: warm-up → trial → trial_gate(기준 1~9, warm-up 문맥, 24시간 이내) → warm-up → P0_baseline → main
+ 사용: python freeze_m2.py"""
+ import copy
+ import importlib.metadata
+@@ -19,7 +16,7 @@
+ TRIAL_SRC=ROOT/'strategies_v2_20261112'/'EXPERIMENT_PLAN.json'
+ M14=ROOT/'main_c1_14b_20261113'
+ TRIAL_TASKS=['C1_task_019','C1_task_020'];TRIAL_ARMS=[(s,m) for s in ('S0a','S2h') for m in ('P0','P1','P2')]
+-CONDITIONS=['S0a','S2h','S4h'];SEED=20261125;REPS=(1,)   # 32B 확인 실험(confirm_c1_32b_20261116)과 같은 조건·반복
++CONDITIONS=['S0a','S2h','S4h','S5h'];SEED=20261126;REPS=(1,)   # 사용자 지시(2026-11-26): S5h를 처음부터 포함
+ SERVER=dict(pid=<PID>,gpu='<GPU_UUID>',digest=DIGEST,port=11436,model=MODEL_NAME)
+ def build_order(tasks):
+     order=[['trial',s,m,t,1] for t in TRIAL_TASKS for s,m in TRIAL_ARMS]
+@@ -39,17 +36,18 @@
+               '8 시험 P0 4단위 중 공식 PASS가 1단위 이상',
+               '9 도구 결과가 들어간 뒤의 요청에도 도구 목록이 프롬프트에 포함됨: 응답이 2개 이상인 모든 시험 단위에서 둘째 이후 모든 요청의 input_tokens가 첫 요청의 input_tokens 이상'],
+     warmup='warm-up 뒤 /api/ps의 context_length가 32,768이고 digest가 계획값과 같다(warmup.py가 확인, 아니면 시작하지 않는다)',
+-    estimate='소요 시간 = Σ(phase별 단위 수 × trial 실측 평균 단위 시간). P0_baseline(48단위)은 trial P0 단위(S0a·S2h) 평균, main(288단위)은 trial P1·P2 단위 평균을 쓴다. 24시간을 넘으면 P0_baseline·main을 시작하지 않는다',
+-    fail='하나라도 실패하면 P0_baseline·main을 시작하지 않고 멈춘다. 추가 모델 실험을 중단한다(더 이상의 대체 모델 없음, 사용자 지시 2026-11-25)')
++    estimate='소요 시간 = Σ(phase별 단위 수 × trial 실측 평균 단위 시간). P0_baseline(48단위)은 trial P0 단위(S0a·S2h) 평균, main(384단위)은 trial P1·P2 단위 평균을 쓴다. 24시간을 넘으면 P0_baseline·main을 시작하지 않는다',
++    fail='하나라도 실패하면 P0_baseline·main을 시작하지 않고 멈추고 보고한다(다른 모델로 넘어가지 않음, 사용자 지시 2026-11-26)')
+ ANALYSIS=dict(
+-    scope='다른 계열 모델 추가 실험. Qwen 결과(main_c1_14b_20261113, strongrule_c1_14b_20261123)는 읽기만 하고 합치지 않는다. 모델 간 순위 비교는 하지 않는다(같은 표에 나란히 두기만 한다)',
+-    analysis_set=dict(primary='이 모델의 P0_baseline rep1 PASS 과제(32B 확인 실험과 같은 규칙)',auxiliary=['Qwen 14B 주 분석 33과제와의 공통 과제','Qwen 32B 주 분석 40과제와의 공통 과제','48과제 전체']),
++    scope='다른 계열 모델(NVIDIA Nemotron 3 Nano) 추가 실험. GLM 결과(model2_glm47flash_20261125)도 읽기만 한다. Qwen 결과(main_c1_14b_20261113, strongrule_c1_14b_20261123)는 읽기만 하고 합치지 않는다. 모델 간 순위 비교는 하지 않는다(같은 표에 나란히 두기만 한다)',
++    analysis_set=dict(primary='이 모델의 P0_baseline rep1 PASS 과제(32B 확인 실험과 같은 규칙)',auxiliary=['Qwen 14B 주 분석 33과제와의 공통 과제','Qwen 32B 주 분석 40과제와의 공통 과제','GLM 주 분석 32과제와의 공통 과제','48과제 전체']),
+     unit_outcome='outcome OK 단위만 유효(Qwen 본실험의 echo 표시 규칙은 note_audit 결과로 함께 보고)',
+     primary_metric=dict(name='대응 성공',unit_definition='같은 과제·조건(rep1)에서 P1 공식 PASS이고 P2 공식 PASS',missing='P1·P2 단위가 둘 다 유효하지 않으면 그 조건에서 그 과제는 결측'),
+-    comparisons=[['S2h','S0a'],['S4h','S0a']],
+-    tests=dict(binary='과제 수준(rep1) 결과에 exact McNemar(b+c=0이면 p=1)',multiplicity='이 2개 비교 안에서 Holm 보정(32B 확인 실험과 같음)',
++    comparisons=[['S2h','S0a'],['S4h','S0a'],['S5h','S0a'],['S5h','S2h']],
++    tests=dict(binary='과제 수준(rep1) 대응 성공에 exact McNemar(b+c=0이면 p=1)',multiplicity='사전 지정 비교 4개 안에서 Holm 보정. P1·P2별 검정은 보조 분석(지표 안 Holm)으로 구분',
+                ci='과제 부트스트랩 95% 백분위 구간, numpy default_rng(20261113), B=10,000(PRR/RC는 2,000)',wilson='Wilson 95% 점수 구간(z=1.959964)'),
+-    secondary=['P1 PASS, P2 PASS','공식 TSR/PRR/RC','실패 위치 분해(thesis_checks_2_20261124 CHECK_CRITERIA_2 C절 기준)',
++    p2_termination='P2 PASS 단위마다 종료 주체를 기록한다: 하네스 고정 문구(RUN.final_answer_source=harness) / 모델 스스로(model)',
++    secondary=['P1 PASS, P2 PASS','P2 공식 실패 사유','P2 PASS 종료 주체 표','Qwen 14B·32B·GLM과 나란히 놓은 기술 통계(공통 P0 과제, 검정 없음)','공식 TSR/PRR/RC','실패 위치 분해(thesis_checks_2_20261124 CHECK_CRITERIA_2 C절 기준)',
+                '비용: 실행당 평균(thesis_tables_20261124 TABLE_CRITERIA 1절), 모드별 PASS 1건당','보조 실제 기준 검사(thesis_checks_20261118 CHECK_CRITERIA 기준 2, C1 포함)'],
+     scripts='기존 분석 스크립트(analysis_stats·analysis_s5h·thesis_checks·thesis_checks_2·thesis_tables)의 함수를 그대로 쓴다')
+ RULES=dict(
+@@ -72,7 +70,7 @@
+         for m in t['audited_modules'].values():assert sha(Path(m['path']))==m['sha256']
+         tasks.append(t)
+     p14=read(M14/'EXPERIMENT_PLAN.json');assert [t['task_id'] for t in tasks[:48]]==[t['task_id'] for t in p14['tasks']]
+-    order=build_order(sel['task_order']);assert len(order)==12+48+288 and len({tuple(u) for u in order})==len(order)
++    order=build_order(sel['task_order']);assert len(order)==12+48+384 and len({tuple(u) for u in order})==len(order)
+     import strategies as STR
+     from evaluation_prompt_check import prompts_identical
+     show=env['show'];mi=show.get('model_info',{})
+@@ -85,25 +83,25 @@
+                                          model_max_context_length=next((v for k,v in mi.items() if k.endswith('.context_length')),None),model_parameters=show.get('parameters'),
+                                          note='요청에 문맥 길이를 넣지 않는다(Qwen과 같음). 서버 기본 할당이 32,768인지 warm-up 뒤 /api/ps로 확인한다. 모델 기본 parameters(temperature 0.15)는 요청 temperature 0이 덮는다'),
+               model_show=dict(capabilities=show.get('capabilities'),details=show.get('details'),parameters=show.get('parameters'),system_layer=show.get('system'),
+-                              system_layer_note='이 모델은 system 층이 없다(/api/show system 없음). 렌더러 glm-4.7 사용',
++                              system_layer_note='이 모델은 system 층이 없다(/api/show system 없음). 렌더러 nemotron-3-nano 사용',
+                               template_sha256=__import__('hashlib').sha256(show.get('template','').encode()).hexdigest()),
+               source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=sel['task_order'],trial_tasks=TRIAL_TASKS,trial_arms=TRIAL_ARMS,
+               phases=['trial','P0_baseline','main'],conditions=CONDITIONS,strategies=STR.STRATEGIES,templates=STR.TEMPLATES,t_s5_stop=STR.T_S5_STOP,
+               max_auto_retries=STR.MAX_AUTO_RETRIES,server=SERVER,seed=SEED,prompt_check=prompts_identical(),
+               execution_procedure=dict(warmup=dict(request_body={'model':MODEL_NAME},request_timeout_sec=300,expected_runtime_context_length=32768,
+                                                    when=['trial 직전','P0_baseline 직전'])),
+-              run_order_list=order,run_order='trial 12단위(고정 순서) / P0_baseline 48단위 / main 288단위: rep1만, phase 안은 고정 시드 순열; 각 단위 1회',
+-              units=dict(trial=12,P0_baseline=48,main=288,total=len(order)),analysis=ANALYSIS,rules=RULES,
++              run_order_list=order,run_order='trial 12단위(고정 순서) / P0_baseline 48단위 / main 384단위: rep1만, phase 안은 고정 시드 순열; 각 단위 1회',
++              units=dict(trial=12,P0_baseline=48,main=384,total=len(order)),analysis=ANALYSIS,rules=RULES,s5h_definition=dict(same_file_as='strongrule_c1_14b_20261123/strategies.py',strategies_sha256=sha(OUT/'strategies.py'),strongrule_sha256=sha(ROOT/'strongrule_c1_14b_20261123'/'strategies.py'),fixed_final_answer=STR.T_S5_STOP),
+               source_sha256={str(OUT/n):sha(OUT/n) for n in names},config_sha256=sha(OUT/'local_config.json'),
+               derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),main_14b_plan=str(M14/'EXPERIMENT_PLAN.json'),main_14b_plan_sha256=sha(M14/'EXPERIMENT_PLAN.json'),
+                                 s5h_plan_sha256=sha(ROOT/'strongrule_c1_14b_20261123'/'EXPERIMENT_PLAN_S5H.json'),trial_tasks_source=str(TRIAL_SRC),trial_tasks_source_sha256=sha(TRIAL_SRC),
+                                 code_diff=str(OUT/'CODE_DIFF_M2.patch'),pull_record=str(OUT/'pull')),
+               request_extra=__import__('support').REQUEST_EXTRA,
+               request_extra_note='사용자 결정(2026-11-25): 추론 비활성화를 위해 official_observed.install_observer가 모든 요청에 reasoning_effort="none"을 더한다. 그 밖의 요청 인자·기록·채점 코드는 그대로다. integrity.check가 wire 요청마다 확인한다',
+-              precheck=dict(report=str(OUT/'PRECHECK_REPORT.md'),report_sha256=sha(OUT/'PRECHECK_REPORT.md'),registry_config=read(OUT/'precheck'/'glm-4.7-flash__q4_K_M.json')['config'],
++              precheck=dict(report=str(OUT/'PRECHECK_REPORT.md'),report_sha256=sha(OUT/'PRECHECK_REPORT.md'),registry_config=read(OUT/'precheck'/'nemotron-3-nano__30b-a3b-q4_K_M.json')['config'],
+                             render_results_sha256=sha(OUT/'render_check'/'RENDER_RESULTS.json'),mock_args_harness=read(OUT/'render_check'/'MOCK_ARGS_HARNESS.json'),
+                             mock_args_port_sha256=sha(OUT/'render_check'/'MOCK_ARGS_PORT.json'),ollama_source_sha256=(OUT/'precheck'/'src'/'SOURCE_SHA256.txt').read_text()),
+-              interpretation='다른 계열 모델 GLM-4.7-Flash C1 추가 실험(추론 비활성화). Mistral Small 3.2(템플릿 수정 포함)는 연결 검사 실패로 제외. Ministral 3 14B는 연결 검사에서 도구 호출 형식 문제로 제외(model2_ministral3_14b_20261125, 보존). 기존 결과를 바꾸거나 합치지 않는다.',
++              interpretation='다른 계열 모델 Nemotron 3 Nano 30B C1 추가 실험(추론 비활성화, S5h 포함). GLM-4.7-Flash는 별도 폴더(model2_glm47flash_20261125). Mistral Small 3.2(템플릿 수정 포함)는 연결 검사 실패로 제외. Ministral 3 14B는 연결 검사에서 도구 호출 형식 문제로 제외(model2_ministral3_14b_20261125, 보존). 기존 결과를 바꾸거나 합치지 않는다.',
+               package_versions={n:importlib.metadata.version(n) for n in read(ROOT/'records/environment.json')['packages']})
+     save(OUT/PLAN_FILE,plan);(OUT/PLAN_FILE.replace('.json','.sha256')).write_text(sha(OUT/PLAN_FILE)+'\n');print('FROZEN',len(order),sha(OUT/PLAN_FILE))
+ if __name__=='__main__':main()
+--- ../model2_glm47flash_20261125/integrity.py	2026-11-25 16:06:12.173046016 +0900
++++ integrity.py	2026-11-26 17:13:58.173003892 +0900
+@@ -110,7 +110,7 @@
+     expected=(OpenAIAgent._build_perturbation_system_message(None) if mode!='P0' and STR.official_prompt(strategy)
+               else OpenAIAgent._build_p0_system_message(None))
+     if not wire:f.append('no wire requests')
+-    from support import REQUEST_EXTRA          # model2_glm47flash_20261125: 모든 wire 요청에 추론 비활성화 인자가 있어야 한다
++    from support import REQUEST_EXTRA          # model2_nemotron3nano_20261126: 모든 wire 요청에 추론 비활성화 인자가 있어야 한다
+     if any(b.get(k)!=v for b in wire for k,v in REQUEST_EXTRA.items()):f.append('wire request without REQUEST_EXTRA (reasoning_effort none)')
+     if any(b['messages'][0].get('role')!='system' or b['messages'][0].get('content')!=expected for b in wire):f.append('system prompt differs from expected official prompt')
+     if strategy=='S0a':
+--- ../model2_glm47flash_20261125/launch_m2.sh	2026-11-25 16:06:12.173046016 +0900
++++ launch_m2.sh	2026-11-26 17:13:58.177004034 +0900
+@@ -1,10 +1,10 @@
+ #!/bin/bash
+-# model2_glm47flash_20261125 실행. setsid + nohup으로 Claude Code 세션과 무관하게 돈다. stdin은 /dev/null이다.
++# model2_nemotron3nano_20261126 실행. setsid + nohup으로 Claude Code 세션과 무관하게 돈다. stdin은 /dev/null이다.
+ # 순서: warm-up(trial) → trial 12단위 → trial_gate.py(기준 1~6, warm-up, 24시간 이내) → warm-up(P0_baseline) → P0_baseline 144단위 → main 1,152단위.
+ # 앞 단계가 실패하거나 멈추면 다음 단계를 시작하지 않는다. 기록: launch_chain.log, WARMUP_LOG.jsonl, WARMUP_GPU.log, run_driver_<phase>.log,
+ #   RUN_STATE_<phase>.json, UNIT_LOG_<phase>.jsonl, TRIAL_GATE.json
+ set -e
+-export R=<DATA_DIR>; export M=$R/model2_glm47flash_20261125
++export R=<DATA_DIR>; export M=$R/model2_nemotron3nano_20261126
+ cd "$M"
+ for p in trial P0_baseline main; do test ! -e RUN_STATE_$p.json || { echo "RUN_STATE_$p.json exists: never rerun (resume only after approval)"; exit 1; }; done
+ test "$(sha256sum EXPERIMENT_PLAN_M2.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN_M2.sha256)"
+--- ../model2_glm47flash_20261125/local_config.json	2026-11-25 16:06:12.173046016 +0900
++++ local_config.json	2026-11-26 17:13:58.177004034 +0900
+@@ -1,7 +1,7 @@
+ {
+   "agent": {
+     "type": "openai",
+-    "model": "glm-4.7-flash:q4_K_M",
++    "model": "nemotron-3-nano:30b-a3b-q4_K_M",
+     "temperature": 0.0,
+     "max_tokens": 2048,
+     "api_key": "toolmaze-local-dummy-not-a-secret",
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/model2_glm47flash_20261125/data/c1",
+-    "output_dir": "<DATA_DIR>/model2_glm47flash_20261125/results",
++    "task_dir": "<DATA_DIR>/model2_nemotron3nano_20261126/data/c1",
++    "output_dir": "<DATA_DIR>/model2_nemotron3nano_20261126/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+--- ../model2_glm47flash_20261125/mock_gate_m2.py	2026-11-25 16:08:40.270067250 +0900
++++ mock_gate_m2.py	2026-11-26 17:13:58.173003892 +0900
+@@ -11,8 +11,9 @@
+ 3. 드라이버 timeout 정지 규칙: 가짜 worker(임시 OUT)에서 둘째 단위의 SDK 재요청(wire 2, SDK 1)을 만들면
+    status=stopped_timeout_flag로 멈추고, 셋째 단위는 시작하지 않는다.
+ 4. server_check: 현재 서버·계획 digest는 통과, 다른 digest는 실패.
++7. 추론 정지 규칙(s5h_posthoc): reasoning_seen이 reasoning 키·<think> 텍스트를 잡고, 드라이버가 그 단위에서 stopped_reasoning_seen으로 멈춤.
+ 6. integrity의 REQUEST_EXTRA 검사(model2_glm47flash): mock_s5h의 wrapped 실행은 통과, wire 본문에서 reasoning_effort를 지운 사본은 실패.
+-5. 기준 7~9 함수(model2_glm47flash_20261125): tools_kept(입력 토큰 증가/감소/응답 1개), criteria_7_8(빈 응답 소진 1·2단위, P0 PASS 1·0단위).
++5. 기준 7~9 함수(model2_nemotron3nano_20261126): tools_kept(입력 토큰 증가/감소/응답 1개), criteria_7_8(빈 응답 소진 1·2단위, P0 PASS 1·0단위).
+ 결과: MOCK_GATE_M2_RESULTS.json, mock_gate_m2_runs/."""
+ import base64
+ import hashlib
+@@ -80,7 +81,7 @@
+              final_state=dict(status=st['status'],completed=st['completed']))
+     finally:
+         for k,v in saved.items():setattr(SO,k,v)
+-    # 5. criteria 7-9 (model2_glm47flash_20261125)
++    # 5. criteria 7-9 (model2_nemotron3nano_20261126)
+     def resp_dir(name,toks):
+         d=SCR/name;d.mkdir(parents=True,exist_ok=True)
+         (d/'responses.jsonl').write_text(''.join(json.dumps(dict(request_index=i+1,input_tokens=t,response=dict(choices=[dict(message=dict(content='x'))])))+'\n' for i,t in enumerate(toks)))
+@@ -92,7 +93,7 @@
+     bad8,_=TG.criteria_7_8([row('P0','FINAL_ANSWER',False)]*4+[row('P1','FINAL_ANSWER',True)])
+     case('5_criteria_7_9',dict(c9_growing_passes=k_grow['passed'] and k_grow['applicable'],c9_drop_fails=not k_drop['passed'],c9_single_response_not_applicable=k_one['passed'] and not k_one['applicable'],
+          c7_one_empty_ok=ok78['c7_empty_exhausted_le1'],c8_one_p0_pass_ok=ok78['c8_p0_pass_ge1'],c7_two_empty_fails=not bad7['c7_empty_exhausted_le1'],c8_no_p0_pass_fails=not bad8['c8_p0_pass_ge1']))
+-    # 6. integrity: every wire request must carry REQUEST_EXTRA (model2_glm47flash_20261125)
++    # 6. integrity: every wire request must carry REQUEST_EXTRA (model2_nemotron3nano_20261126)
+     import integrity,shutil as _sh
+     src=OUT/'mock_s5h_runs'/'normal_S5h';t6=SCR/'extra_removed';_sh.copytree(src,t6)
+     ok6=integrity.check(src,'S5h')
+@@ -104,6 +105,31 @@
+     bad6=integrity.check(t6,'S5h')
+     case('6_request_extra_integrity',dict(wrapped_run_passes=ok6==[],extra_removed_flagged=any('REQUEST_EXTRA' in x for x in bad6),
+          wire_bodies_have_extra=all(json.loads(base64.b64decode(r['body_base64'])).get('reasoning_effort')=='none' for r in jsonl(src/'wire_requests.jsonl'))),failures=dict(ok=ok6,bad=bad6))
++    # 7. reasoning / <think> stop rule (s5h_posthoc)
++    def wdir(name,body):
++        d=SCR/name;d.mkdir(parents=True,exist_ok=True);b=json.dumps(body).encode()
++        (d/'wire_responses.jsonl').write_text(json.dumps(dict(wire_index=1,body_base64=base64.b64encode(b).decode(),body_sha256=hashlib.sha256(b).hexdigest()))+'\n');return d
++    clean=SO.reasoning_seen(wdir('r_clean',dict(choices=[dict(message=dict(role='assistant',content='done'))])))
++    rkey=SO.reasoning_seen(wdir('r_key',dict(choices=[dict(message=dict(role='assistant',content='done',reasoning='x'))])))
++    tag=SO.reasoning_seen(wdir('r_tag',dict(choices=[dict(message=dict(role='assistant',content='<think>plan</think>done'))])))
++    sim7=SCR/'run_sim7';sim7.mkdir(parents=True)
++    plan7=dict(commit=support.COMMIT,server=dict(pid=1,gpu='x'),phases=['main'],run_order_list=[['main','S5h','P1','T1',1],['main','S5h','P1','T2',1],['main','S5h','P1','T3',1]])
++    saved7={k:getattr(SO,k) for k in ['OUT','plan','server_check','integrity_check','subprocess']};calls7=[]
++    def fake_run7(cmd,**kw):
++        phase,strategy,mode,tid,rep=cmd[-5:];calls7.append(tid);dest=SO.unit_dir(phase,strategy,mode,tid,rep);save(dest/'RUN.json',dict(status='finished'))
++        msg=dict(role='assistant',content='<think>x</think>ok' if tid=='T2' else 'ok');b=json.dumps(dict(choices=[dict(message=msg)])).encode()
++        (dest/'wire_responses.jsonl').write_text(json.dumps(dict(wire_index=1,body_base64=base64.b64encode(b).decode(),body_sha256=hashlib.sha256(b).hexdigest()))+'\n')
++        return SimpleNamespace(returncode=0)
++    try:
++        for f in SO.MOCK_FILES:save(sim7/f,dict(all_passed=True))
++        save(sim7/support.PLAN_FILE,plan7)
++        SO.OUT=sim7;SO.plan=lambda:plan7;SO.server_check=lambda e:None;SO.integrity_check=lambda dest,strategy,expected=None:[]
++        SO.subprocess=SimpleNamespace(run=fake_run7,check_output=saved7['subprocess'].check_output,STDOUT=saved7['subprocess'].STDOUT)
++        SO.run(phase='main');st7=read(sim7/'RUN_STATE_main.json')
++    finally:
++        for k,v in saved7.items():setattr(SO,k,v)
++    case('7_reasoning_stop',dict(clean_not_flagged=clean==[],reasoning_key_flagged=bool(rkey),think_tag_flagged=bool(tag),
++         driver_stopped=st7['status']=='stopped_reasoning_seen',stop_detail=st7.get('stop_detail')=='main/S5h/P1/T2/1',third_not_started=calls7==['T1','T2']))
+     install_guard(11436)             # after the run() simulation (run() itself calls git via subprocess)
+     # 4. server_check
+     real=dict(pid=<PID>,gpu='<GPU_UUID>');ok=SO.server_check(real)
+--- ../model2_glm47flash_20261125/mock_integrity_amend1.py	2026-11-25 16:08:23.849507215 +0900
++++ mock_integrity_amend1.py	2026-11-26 17:13:58.177004034 +0900
+@@ -16,7 +16,7 @@
+ import strategies as STR
+ import integrity
+ import support as _support
+-_support.REQUEST_EXTRA={}   # model2_glm47flash_20261125: 예전 실행 기록(고정 자료)에는 추가 인자가 없다. 이 mock 안에서만 그 검사를 끈다(검사 자체는 mock_gate_m2 6번이 확인)
++_support.REQUEST_EXTRA={}   # model2_nemotron3nano_20261126: 예전 실행 기록(고정 자료)에는 추가 인자가 없다. 이 mock 안에서만 그 검사를 끈다(검사 자체는 mock_gate_m2 6번이 확인)
+ 
+ SCR=OUT/'mock_integrity_amend1_runs'
+ SRC=ROOT/'main_c1_14b_20261113'     # confirm_c1_32b: 14B main units and pre-amendment module used read-only as fixtures
+--- ../model2_glm47flash_20261125/mock_official.py	2026-11-25 16:08:23.849507215 +0900
++++ mock_official.py	2026-11-26 17:13:58.173003892 +0900
+@@ -11,7 +11,7 @@
+ import sys
+ from support import OUT,ROOT,REPO,PILOT,read,save,install_guard,now,jsonl
+ 
+-# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++# model2_nemotron3nano_20261126: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
+ def _strip_extra(bodies):
+     from support import REQUEST_EXTRA
+     return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
+--- ../model2_glm47flash_20261125/mock_p1.py	2026-11-25 16:08:23.849507215 +0900
++++ mock_p1.py	2026-11-26 17:13:58.173003892 +0900
+@@ -10,7 +10,7 @@
+ 
+ TASK=ROOT/'p0_14b_20261111/data/c1/C1_task_009_P1.json'
+ ARGS={'price_data':{'symbol':'BTC','price_usd':42500.5},'quantity':2}
+-# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++# model2_nemotron3nano_20261126: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
+ def _strip_extra(bodies):
+     from support import REQUEST_EXTRA
+     return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
+--- ../model2_glm47flash_20261125/mock_p2.py	2026-11-25 16:08:23.849507215 +0900
++++ mock_p2.py	2026-11-26 17:13:58.177004034 +0900
+@@ -10,7 +10,7 @@
+ 
+ TASK=ROOT/'p2_baseline_14b_official_20261111/data/c1/C1_task_019_P2.json'
+ ARGS={'payment_amount':798.0,'payment_gateway':'stripe','user_id':'user_001'}
+-# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++# model2_nemotron3nano_20261126: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
+ def _strip_extra(bodies):
+     from support import REQUEST_EXTRA
+     return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
+--- ../model2_glm47flash_20261125/mock_rep.py	2026-11-25 16:08:23.849507215 +0900
++++ mock_rep.py	2026-11-26 17:14:25.785982747 +0900
+@@ -8,7 +8,7 @@
+    as FAILED_ENVIRONMENT; resume continues with the next unit and never reruns it; a unit with RUN.json but no record is FAILED_INTERRUPTED and not run;
+    a failed server check stops before the unit (no RUN.json); a fresh run with an existing RUN_STATE.json is refused; predecessors are chained.
+ 5. server_check: current server passes; wrong PID / wrong GPU fail.
+-model2_glm47flash_20261125 (2026-11-25): order check rewritten for the M2 plan (freeze_m2, phase in unit path); integrity/run sims use phase paths.
++model2_nemotron3nano_20261126 (2026-11-25): order check rewritten for the M2 plan (freeze_m2, phase in unit path); integrity/run sims use phase paths.
+ strongrule_c1_14b_20261123 (2026-11-23): adapted to the S5h plan (freeze_s5h): order = 4 trial units (dev tasks 019/020, rep1) + 288 main units
+ (S5h x P1,P2 x 48 x rep1..3, rep blocks with fixed-seed permutations); run()/resume take a phase and keep RUN_STATE_<phase>.json /
+ UNIT_LOG_<phase>.jsonl; (f) a run of one phase never starts units of the other phase."""
+@@ -27,7 +27,7 @@
+     pass                                     # model2: freeze_m2 imported in section 1
+     import strategy_observed as SO
+     import integrity
+-    support.REQUEST_EXTRA={}   # model2_glm47flash_20261125: 예전 실행 기록 고정 자료용. 추가 인자 검사는 mock_gate_m2 6번이 확인
++    support.REQUEST_EXTRA={}   # model2_nemotron3nano_20261126: 예전 실행 기록 고정 자료용. 추가 인자 검사는 mock_gate_m2 6번이 확인
+     cases=[]
+     def case(name,checks,**extra):cases.append(dict(name=name,status='PASS' if all(v is True for v in checks.values()) else 'FAIL',checks=checks,**extra))
+     sel=read(V2/'MAIN_TASK_SELECTION.json');tasks=sel['task_order']
+@@ -37,12 +37,11 @@
+     dirs=[SO.unit_dir(*u) for u in o];bases={(u[0],u[1],u[4]):SO.results_base(u[0],u[1],u[4]) for u in o}
+     blocks=[(u[0],u[4]) for u in o];bl=[];[bl.append(b) for b in blocks if not bl or bl[-1]!=b]
+     trial_main_overlap=[SO.unit_key(u) for u in o if u[0]=='trial' and SO.unit_dir('main',*u[1:]) in set(dirs)]
+-    case('order',dict(total=len(o)==348,unique=len(set(keys))==348,deterministic=o==o2,
+-                      phase_counts=(phases.count('trial'),phases.count('P0_baseline'),phases.count('main'))==(12,48,288),
++    case('order',dict(total=len(o)==444,unique=len(set(keys))==444,deterministic=o==o2,
++                      phase_counts=(phases.count('trial'),phases.count('P0_baseline'),phases.count('main'))==(12,48,384),
+                       blocks=bl==[('trial',1),('P0_baseline',1),('main',1)],
+-                      unit_dirs_unique=len(set(dirs))==348,phase_in_unit_dir=all(SO.unit_dir(*u).relative_to(OUT).parts[0]==u[0] for u in o),
+-                      result_bases_by_phase=all(b.relative_to(OUT).parts[1]==k[0] for k,b in bases.items()),no_trial_main_dir_overlap=not trial_main_overlap,
+-                      trial_tasks_not_main=not set(FM.TRIAL_TASKS)&set(tasks),main_conditions=sorted({u[1] for u in o if u[0]=='main'})==['S0a','S2h','S4h'],
++                      unit_dirs_unique=len(set(dirs))==444,phase_in_unit_dir=all(SO.unit_dir(*u).relative_to(OUT).parts[0]==u[0] for u in o),
++                      trial_tasks_not_main=not set(FM.TRIAL_TASKS)&set(tasks),main_conditions=sorted({u[1] for u in o if u[0]=='main'})==['S0a','S2h','S4h','S5h'],
+                       only_rep1=all(u[4]==1 for u in o),
+                       main_each_once=sorted((u[1],u[2],u[3]) for u in o if u[0]=='main')==sorted((c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks)),
+          first_units=[SO.unit_key(u) for u in o[:4]])
+--- ../model2_glm47flash_20261125/mock_strategies.py	2026-11-25 16:08:23.849507215 +0900
++++ mock_strategies.py	2026-11-26 17:13:58.173003892 +0900
+@@ -11,7 +11,7 @@
+ TASKS={'P1':ROOT/'p1_pilot_14b_official_20261111/data/c1/C1_task_019_P1.json','P2':ROOT/'p2_baseline_14b_official_20261111/data/c1/C1_task_019_P2.json'}
+ VICTIM='generate_payment_invoice'
+ VARGS={'payment_amount':798.0,'payment_gateway':'stripe','user_id':'user_001','email':'user@example.com','items':[{'product_id':'p_sony_xm5_blk','quantity':2}]}
+-# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++# model2_nemotron3nano_20261126: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
+ def _strip_extra(bodies):
+     from support import REQUEST_EXTRA
+     return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
+--- ../model2_glm47flash_20261125/official_observed.py	2026-11-25 16:06:12.173046016 +0900
++++ official_observed.py	2026-11-26 17:13:58.177004034 +0900
+@@ -22,7 +22,7 @@
+ from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
+ 
+ from support import MODEL_NAME
+-MODEL=MODEL_NAME      # model2_glm47flash_20261125
++MODEL=MODEL_NAME      # model2_nemotron3nano_20261126
+ 
+ def install_observer(sink,context_probe=None):
+     """Replace openai.OpenAI with a recording subclass of the CURRENT openai.OpenAI. Must run before importing evaluation.*"""
+@@ -50,7 +50,7 @@
+             self._client.event_hooks['response'].append(on_response)
+             original=self.chat.completions.create
+             def observed(**request):
+-                from support import REQUEST_EXTRA      # model2_glm47flash_20261125: 추론 비활성화 인자를 모든 요청에 더한다(기록되는 request에도 들어간다)
++                from support import REQUEST_EXTRA      # model2_nemotron3nano_20261126: 추론 비활성화 인자를 모든 요청에 더한다(기록되는 request에도 들어간다)
+                 request={**request,**REQUEST_EXTRA}
+                 st['request_index']+=1;idx=st['request_index']
+                 sink('requests',dict(at=now(),request_index=idx,request=copy.deepcopy(request)))
+--- ../model2_glm47flash_20261125/strategy_observed.py	2026-11-25 16:06:12.169045882 +0900
++++ strategy_observed.py	2026-11-26 17:13:58.173003892 +0900
+@@ -9,7 +9,8 @@
+ strongrule_c1_14b_20261123 (2026-11-23): copied from main_c1_14b_20261113 (after amendment 1). Changes: plan file EXPERIMENT_PLAN_S5H.json;
+ worker records harness_terminated / final_answer_source (S5h harness stop -> stop_reason HARNESS_TERMINATED); run/resume take a phase
+ ('trial' or 'main') and run only the plan units of that phase with RUN_STATE_<phase>.json and UNIT_LOG_<phase>.jsonl; required mock files.
+-model2_glm47flash_20261125 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
++model2_nemotron3nano_20261126 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
++s5h_posthoc (2026-11-25): stop when a unit's wire responses carry reasoning keys or <think> text (reasoning_seen).
+ phase is part of the unit directory and the results base (OUT/<phase>/<strategy>/<mode>/rep<k>/runs/<task>, OUT/results/<phase>/<strategy>/rep<k>) so that trial
+ and main units never share a directory; the driver stops after a unit whose timeout_flags.unit_flags is flagged (status stopped_timeout_flag); mock file list."""
+ import argparse
+@@ -145,6 +146,26 @@
+         save(marker,info);print(json.dumps(info,ensure_ascii=False),flush=True)
+     return 2 if info.get('common_environment_fault') else 0
+ 
++def reasoning_seen(dest):
++    """s5h_posthoc(사용자 지시): wire 응답 본문에 reasoning/reasoning_content/thinking 키가 있거나 메시지 content에 <think> 또는 </think>가 있으면 그 목록을 돌려준다."""
++    import base64
++    def keys(x):
++        if isinstance(x,dict):
++            for k,v in x.items():
++                yield k
++                yield from keys(v)
++        elif isinstance(x,list):
++            for v in x:yield from keys(v)
++    hits=[]
++    for r in jsonl(dest/'wire_responses.jsonl'):
++        if 'body_base64' not in r:continue
++        try:b=json.loads(base64.b64decode(r['body_base64']))
++        except ValueError:continue
++        ks=[k for k in keys(b) if k in ('reasoning','reasoning_content','thinking')]
++        content=' '.join(str((c.get('message') or {}).get('content') or '') for c in b.get('choices',[]) if isinstance(c,dict))
++        if ks or '<think>' in content or '</think>' in content:hits.append(dict(wire_index=r.get('wire_index'),keys=ks,think_tag='<think>' in content or '</think>' in content))
++    return hits
++
+ def server_check(expected):
+     """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of MODEL as frozen."""
+     pid=expected['pid']
+@@ -209,6 +230,8 @@
+         if r.returncode:state.update(status='stopped_environment_fault',stop_detail=key);break
+         if fails:state.update(status='stopped_integrity_failure',stop_detail=key,integrity_failures=fails);break
+         if tf['flagged']:state.update(status='stopped_timeout_flag',stop_detail=key,timeout_flags=tf);break
++        rs=reasoning_seen(dest)                    # s5h_posthoc: 추론 필드나 <think> 텍스트가 나오면 멈춘다
++        if rs:state.update(status='stopped_reasoning_seen',stop_detail=key,reasoning_hits=rs);break
+     else:state['status']='completed'
+     state.pop('current',None);state['finished_at']=now();save(sp,state)
+ 
+--- ../model2_glm47flash_20261125/support.py	2026-11-25 16:06:12.173046016 +0900
++++ support.py	2026-11-26 17:13:58.177004034 +0900
+@@ -12,9 +12,9 @@
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+-DIGEST='4475827791a269b02c8ec49b1c3bc1abb5846bacf3fae015b75d33986322d8f6'   # model2_glm47flash_20261125: glm-4.7-flash:q4_K_M
+-MODEL_NAME='glm-4.7-flash:q4_K_M'
+-REQUEST_EXTRA={'reasoning_effort':'none'}   # model2_glm47flash_20261125: 사용자 결정(2026-11-25) 추론 비활성화. Ollama v0.23.2 openai.go 625-653행: "none" → think=false
++DIGEST='b725f11174073334edd0c2ff396b8d4e66d7dab22a5a63717ccad5a08a270cf1'   # model2_nemotron3nano_20261126: nemotron-3-nano:30b-a3b-q4_K_M
++MODEL_NAME='nemotron-3-nano:30b-a3b-q4_K_M'
++REQUEST_EXTRA={'reasoning_effort':'none'}   # model2_nemotron3nano_20261126: 사용자 결정(2026-11-25) 추론 비활성화. Ollama v0.23.2 openai.go 625-653행: "none" → think=false
+ EXCLUDED={f'C1_task_{i:03d}' for i in range(1,19)}|{'C1_task_089'}
+ 
+ def now(): return datetime.now(timezone.utc).isoformat()
+@@ -26,7 +26,7 @@
+ def append(p,v):
+     with p.open('a') as f: f.write(json.dumps(v,ensure_ascii=False,allow_nan=False)+'\n')
+ def jsonl(p): return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+-PLAN_FILE='EXPERIMENT_PLAN_M2.json'         # model2_glm47flash_20261125
++PLAN_FILE='EXPERIMENT_PLAN_M2.json'         # model2_nemotron3nano_20261126
+ def plan():
+     p=OUT/PLAN_FILE
+     assert sha(p)==(OUT/PLAN_FILE.replace('.json','.sha256')).read_text().strip()
+--- ../model2_glm47flash_20261125/trial_gate.py	2026-11-25 16:06:12.169045882 +0900
++++ trial_gate.py	2026-11-26 17:13:58.173003892 +0900
+@@ -1,8 +1,8 @@
+-"""연결 검사(trial 12단위) 통과 판정과 소요 시간 계산 (model2_glm47flash_20261125). 읽기 전용이며 모델·네트워크 호출은 없다.
++"""연결 검사(trial 12단위) 통과 판정과 소요 시간 계산 (model2_nemotron3nano_20261126). 읽기 전용이며 모델·네트워크 호출은 없다.
+ strongrule_c1_14b_20261123/trial_gate.py를 바탕으로, 계획 rules.trial_gate의 기준 1~6을 단위마다 검사한다.
+ 1 구조화된 tool_calls(content 안 도구 호출 문자열 없음)  2 arguments JSON 파싱  3 추론 필드 없음  4 judge 정상·원문 기록
+ 5 integrity.check 통과·outcome OK  6 timeout 표시 0건.
+-model2_glm47flash_20261125: 기준 7(빈 응답 소진 1단위 이하), 8(시험 P0 공식 PASS 1단위 이상), 9(둘째 이후 요청 input_tokens ≥ 첫 요청) 추가(EXPERIMENT_DRAFT.md 2절). 그리고 warm-up 정상(문맥 32,768), 소요 시간(계획 estimate 규칙)이 24시간 이내.
++model2_nemotron3nano_20261126: 기준 7(빈 응답 소진 1단위 이하), 8(시험 P0 공식 PASS 1단위 이상), 9(둘째 이후 요청 input_tokens ≥ 첫 요청) 추가(EXPERIMENT_DRAFT.md 2절). 그리고 warm-up 정상(문맥 32,768), 소요 시간(계획 estimate 규칙)이 24시간 이내.
+ TRIAL_GATE.json을 쓴다. 모두 통과하면 exit 0, 아니면 exit 1(실행 스크립트는 exit 1이면 P0_baseline·main을 시작하지 않는다)."""
+ import base64
+ import hashlib
+--- ../model2_glm47flash_20261125/warmup.py	2026-11-25 16:06:12.169045882 +0900
++++ warmup.py	2026-11-26 17:13:58.177004034 +0900
+@@ -1,4 +1,4 @@
+-"""model2_glm47flash_20261125: confirm_c1_32b_20261116/warmup.py 복사본. 모델 이름·계획 파일만 MODEL_NAME/PLAN_FILE로 바꿨다(trial 직전, P0_baseline 직전).
++"""model2_nemotron3nano_20261126: confirm_c1_32b_20261116/warmup.py 복사본. 모델 이름·계획 파일만 MODEL_NAME/PLAN_FILE로 바꿨다(trial 직전, P0_baseline 직전).
+ warm-up 1회(로드 전용) (2026-11-17, 사용자 승인 1안의 1항; 이번 32B 실험에 한해 허용).
+ 본실행 시작 직전과 resume 직전에 한 번씩 실행한다:
+   1) 서버 확인(동결된 PID·GPU·model digest; strategy_observed.server_check와 같은 함수). GPU 메모리는 실행 스크립트가 이 전후로 WARMUP_GPU.log에 기록한다
+--- ../model2_glm47flash_20261125/s5h_posthoc/strategy_observed.py	2026-11-25 21:26:30.784688445 +0900
++++ strategy_observed.py	2026-11-26 17:13:58.173003892 +0900
+@@ -9,7 +9,7 @@
+ strongrule_c1_14b_20261123 (2026-11-23): copied from main_c1_14b_20261113 (after amendment 1). Changes: plan file EXPERIMENT_PLAN_S5H.json;
+ worker records harness_terminated / final_answer_source (S5h harness stop -> stop_reason HARNESS_TERMINATED); run/resume take a phase
+ ('trial' or 'main') and run only the plan units of that phase with RUN_STATE_<phase>.json and UNIT_LOG_<phase>.jsonl; required mock files.
+-model2_glm47flash_20261125 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
++model2_nemotron3nano_20261126 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
+ s5h_posthoc (2026-11-25): stop when a unit's wire responses carry reasoning keys or <think> text (reasoning_seen).
+ phase is part of the unit directory and the results base (OUT/<phase>/<strategy>/<mode>/rep<k>/runs/<task>, OUT/results/<phase>/<strategy>/rep<k>) so that trial
+ and main units never share a directory; the driver stops after a unit whose timeout_flags.unit_flags is flagged (status stopped_timeout_flag); mock file list."""
+--- ../model2_glm47flash_20261125/s5h_posthoc/mock_gate_m2.py	2026-11-25 21:24:47.928895688 +0900
++++ mock_gate_m2.py	2026-11-26 17:13:58.173003892 +0900
+@@ -13,7 +13,7 @@
+ 4. server_check: 현재 서버·계획 digest는 통과, 다른 digest는 실패.
+ 7. 추론 정지 규칙(s5h_posthoc): reasoning_seen이 reasoning 키·<think> 텍스트를 잡고, 드라이버가 그 단위에서 stopped_reasoning_seen으로 멈춤.
+ 6. integrity의 REQUEST_EXTRA 검사(model2_glm47flash): mock_s5h의 wrapped 실행은 통과, wire 본문에서 reasoning_effort를 지운 사본은 실패.
+-5. 기준 7~9 함수(model2_glm47flash_20261125): tools_kept(입력 토큰 증가/감소/응답 1개), criteria_7_8(빈 응답 소진 1·2단위, P0 PASS 1·0단위).
++5. 기준 7~9 함수(model2_nemotron3nano_20261126): tools_kept(입력 토큰 증가/감소/응답 1개), criteria_7_8(빈 응답 소진 1·2단위, P0 PASS 1·0단위).
+ 결과: MOCK_GATE_M2_RESULTS.json, mock_gate_m2_runs/."""
+ import base64
+ import hashlib
+@@ -81,7 +81,7 @@
+              final_state=dict(status=st['status'],completed=st['completed']))
+     finally:
+         for k,v in saved.items():setattr(SO,k,v)
+-    # 5. criteria 7-9 (model2_glm47flash_20261125)
++    # 5. criteria 7-9 (model2_nemotron3nano_20261126)
+     def resp_dir(name,toks):
+         d=SCR/name;d.mkdir(parents=True,exist_ok=True)
+         (d/'responses.jsonl').write_text(''.join(json.dumps(dict(request_index=i+1,input_tokens=t,response=dict(choices=[dict(message=dict(content='x'))])))+'\n' for i,t in enumerate(toks)))
+@@ -93,7 +93,7 @@
+     bad8,_=TG.criteria_7_8([row('P0','FINAL_ANSWER',False)]*4+[row('P1','FINAL_ANSWER',True)])
+     case('5_criteria_7_9',dict(c9_growing_passes=k_grow['passed'] and k_grow['applicable'],c9_drop_fails=not k_drop['passed'],c9_single_response_not_applicable=k_one['passed'] and not k_one['applicable'],
+          c7_one_empty_ok=ok78['c7_empty_exhausted_le1'],c8_one_p0_pass_ok=ok78['c8_p0_pass_ge1'],c7_two_empty_fails=not bad7['c7_empty_exhausted_le1'],c8_no_p0_pass_fails=not bad8['c8_p0_pass_ge1']))
+-    # 6. integrity: every wire request must carry REQUEST_EXTRA (model2_glm47flash_20261125)
++    # 6. integrity: every wire request must carry REQUEST_EXTRA (model2_nemotron3nano_20261126)
+     import integrity,shutil as _sh
+     src=OUT/'mock_s5h_runs'/'normal_S5h';t6=SCR/'extra_removed';_sh.copytree(src,t6)
+     ok6=integrity.check(src,'S5h')

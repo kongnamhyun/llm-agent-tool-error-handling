@@ -1,0 +1,400 @@
+--- strongrule_c1_14b_20261123/support.py
++++ s5h_posthoc_c1_32b_20261201/support.py
+@@ -8,11 +8,11 @@
+ from datetime import datetime, timezone
+ 
+ OUT=Path(__file__).resolve().parent
+-ROOT=OUT.parent
++ROOT=Path('<DATA_DIR>')   # s5h_posthoc_c1_32b_20261201: fixed (confirm_c1_32b와 같은 방식)
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+-DIGEST='7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6'
++DIGEST='9f13ba1299afea09d9a956fc6a85becc99115a6d596fae201a5487a03bdc4368'   # qwen2.5:32b (confirm_c1_32b_20261116과 같음)
+ EXCLUDED={f'C1_task_{i:03d}' for i in range(1,19)}|{'C1_task_089'}
+ 
+ def now(): return datetime.now(timezone.utc).isoformat()
+@@ -24,7 +24,7 @@
+ def append(p,v):
+     with p.open('a') as f: f.write(json.dumps(v,ensure_ascii=False,allow_nan=False)+'\n')
+ def jsonl(p): return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+-PLAN_FILE='EXPERIMENT_PLAN_S5H.json'        # strongrule_c1_14b_20261123: plan file name given by the user instruction (2026-11-23)
++PLAN_FILE='EXPERIMENT_PLAN_S5H.json'        # strongrule_c1_14b_20261123: plan file name given by the user instruction (2026-11-23); s5h_posthoc_c1_32b_20261201: same name
+ def plan():
+     p=OUT/PLAN_FILE
+     assert sha(p)==(OUT/'EXPERIMENT_PLAN_S5H.sha256').read_text().strip()
+--- strongrule_c1_14b_20261123/prepare.py
++++ s5h_posthoc_c1_32b_20261201/prepare.py
+@@ -19,9 +19,9 @@
+         for name in ['version','tags','ps']:
+             with op.open('http://127.0.0.1:11436/api/'+name,timeout=15) as f:d[name]=json.load(f)
+         if show:
+-            req=Request('http://127.0.0.1:11436/api/show',data=b'{"model":"qwen2.5:14b"}',headers={'Content-Type':'application/json'})
++            req=Request('http://127.0.0.1:11436/api/show',data=b'{"model":"qwen2.5:32b"}',headers={'Content-Type':'application/json'})
+             with op.open(req,timeout=15) as f:d['show']=json.load(f)
+-        d['matches']=d['version']['version']=='0.23.2' and any(m['name']=='qwen2.5:14b' and m['digest']==DIGEST for m in d['tags']['models'])
++        d['matches']=d['version']['version']=='0.23.2' and any(m['name']=='qwen2.5:32b' and m['digest']==DIGEST for m in d['tags']['models'])
+     except Exception as exc:d.update(matches=False,error=type(exc).__name__+': '+str(exc))
+     return d
+ 
+@@ -30,7 +30,7 @@
+     try:
+         op=build_opener(ProxyHandler({}))
+         with op.open('http://127.0.0.1:11436/api/ps',timeout=10) as f:models=json.load(f).get('models',[])
+-        target=next((m for m in models if m.get('name')=='qwen2.5:14b' or m.get('model')=='qwen2.5:14b'),None)
++        target=next((m for m in models if m.get('name')=='qwen2.5:32b' or m.get('model')=='qwen2.5:32b'),None)
+         out['runtime_context_length']=target.get('context_length') if target else None
+         out['runtime_source']='local /api/ps (observed allocation; not model maximum)'
+         out['runtime_model_snapshot']=target
+@@ -135,7 +135,7 @@
+                         note='Model maximum is not configured runtime context; per-response /api/ps stored separately. No context parameter added to generation request.')
+     sources={str(p):sha(p) for p in [OUT/'support.py',OUT/'sequential.py',OUT/'mock_check.py',OUT/'run_experiment.py',OUT/'prepare.py',OUT/'safety_review.py']}
+     plan=dict(status='FROZEN_BEFORE_NEW_TASK_MODEL_CALLS',created_at=now(),commit=COMMIT,tasks=chosen,task_order=[x['task_id'] for x in chosen],
+-              source=ORIGIN,revision=REV,model='qwen2.5:14b',model_digest=DIGEST,ollama_version='0.23.2',base_url='http://127.0.0.1:11436/v1',
++              source=ORIGIN,revision=REV,model='qwen2.5:32b',model_digest=DIGEST,ollama_version='0.23.2',base_url='http://127.0.0.1:11436/v1',
+               settings=dict(temperature=0,max_tokens=2048,timeout=45,parallel_tool_calls=False,max_rounds=25,max_tool_calls=25,PYTHONHASHSEED=0,warmup=0),
+               context_configuration=config_context,source_sha256=sources,config_sha256=sha(OUT/'local_config.json'),
+               policy='No pre-validation/placeholder skip or failure barrier. Parseable objects passed to official sandbox; genuine validation/execution error returned unchanged. Only un-dispatchable format/security/limit errors are synthetic, with same original ID. No args filled, no extra calls, no executor retry.',
+--- strongrule_c1_14b_20261123/official_observed.py
++++ s5h_posthoc_c1_32b_20261201/official_observed.py
+@@ -21,7 +21,7 @@
+ import traceback
+ from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
+ 
+-MODEL='qwen2.5:14b'
++MODEL='qwen2.5:32b'
+ 
+ def install_observer(sink,context_probe=None):
+     """Replace openai.OpenAI with a recording subclass of the CURRENT openai.OpenAI. Must run before importing evaluation.*"""
+--- strongrule_c1_14b_20261123/strategy_observed.py
++++ s5h_posthoc_c1_32b_20261201/strategy_observed.py
+@@ -143,7 +143,7 @@
+     return 2 if info.get('common_environment_fault') else 0
+ 
+ def server_check(expected):
+-    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of qwen2.5:14b as frozen."""
++    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of qwen2.5:32b as frozen."""
+     pid=expected['pid']
+     try:
+         cmd=Path(f'/proc/{pid}/cmdline').read_bytes();env=Path(f'/proc/{pid}/environ').read_bytes().split(b'\0')
+--- strongrule_c1_14b_20261123/mock_strategies.py
++++ s5h_posthoc_c1_32b_20261201/mock_strategies.py
+@@ -196,6 +196,8 @@
+ # between any two runs; fixed: compare every other field (name, arguments, result, perturbation_status, seq, request_index).
+ def _no_clock(rows):return [{k:v for k,v in r.items() if k not in ('started_at','finished_at')} for r in rows]
+ 
++def _no_model(bodies):return [{k:v for k,v in x.items() if k!='model'} for x in bodies]
++
+ def regression_v1():
+     """v2 code on the original 18 cases vs the v1 mock records (strategies_dev_20261112/mock_strategy_runs, read-only):
+     wire bodies, delivered messages (body+note), harness_retries, official trace, ledger, verdict, plugin calls must be identical,
+@@ -208,7 +210,11 @@
+     arms=[(f'{s}_{m}','wrapped') for s in v1.STRATEGIES for m in ['P1','P2']]+[(f'S0a_{m}',k) for m in ['P1','P2'] for k in ['raw','mirror']]+[(n,'wrapped') for n in EXTRA]
+     for name,kind in arms:
+         a=OUT/'mock_strategy_runs'/name/kind;b=V1/'mock_strategy_runs'/name/kind;ra=read(a/'result.json');rb=read(b/'result.json')
+-        c=dict(wire_bodies=ra['bodies']==rb['bodies'],official_trace=ra['trace']==rb['trace'],verdict=ra['verdict']==rb['verdict'],
++        # s5h_posthoc_c1_32b_20261201 attempt1 (confirm_c1_32b attempt1과 같은 원인): the only body difference is the request field 'model'
++        # (config model qwen2.5:32b vs v1 qwen2.5:14b); fixed as in confirm_c1_32b_20261116: compare bodies without 'model' and check the model values explicitly.
++        c=dict(wire_bodies_except_model=_no_model(ra['bodies'])==_no_model(rb['bodies']),
++               model_field=all(x.get('model')=='qwen2.5:32b' for x in ra['bodies']) and all(x.get('model')=='qwen2.5:14b' for x in rb['bodies']) and len(ra['bodies'])==len(rb['bodies']),
++               official_trace=ra['trace']==rb['trace'],verdict=ra['verdict']==rb['verdict'],
+                plugin_calls=ra['plugin_calls']==rb['plugin_calls'],agent_messages=ra['agent_messages']==rb['agent_messages'])
+         if kind=='wrapped':
+             c.update(delivered_body_and_note=jsonl(a/'delivered_tool_messages.jsonl')==jsonl(b/'delivered_tool_messages.jsonl'),
+--- strongrule_c1_14b_20261123/mock_rep.py
++++ s5h_posthoc_c1_32b_20261201/mock_rep.py
+@@ -10,7 +10,8 @@
+ 5. server_check: current server passes; wrong PID / wrong GPU fail.
+ strongrule_c1_14b_20261123 (2026-11-23): adapted to the S5h plan (freeze_s5h): order = 4 trial units (dev tasks 019/020, rep1) + 288 main units
+ (S5h x P1,P2 x 48 x rep1..3, rep blocks with fixed-seed permutations); run()/resume take a phase and keep RUN_STATE_<phase>.json /
+-UNIT_LOG_<phase>.jsonl; (f) a run of one phase never starts units of the other phase."""
++UNIT_LOG_<phase>.jsonl; (f) a run of one phase never starts units of the other phase.
++s5h_posthoc_c1_32b_20261201 (2026-12-01): only the order check (section 1) rewritten for the 96-unit main-only plan; sections 2-5 unchanged."""
+ import copy
+ import json
+ import shutil
+@@ -29,21 +30,16 @@
+     cases=[]
+     def case(name,checks,**extra):cases.append(dict(name=name,status='PASS' if all(v is True for v in checks.values()) else 'FAIL',checks=checks,**extra))
+     sel=read(V2/'MAIN_TASK_SELECTION.json');tasks=sel['task_order']
+-    # 1. order (S5h plan)
++    # 1. order (s5h_posthoc_c1_32b_20261201 plan: main only, S5h x P1,P2 x 48 x rep1 = 96, fixed-seed permutation)
+     o=FM.build_order(tasks);o2=FM.build_order(tasks)
+     keys=[tuple(u) for u in o];phases=[u[0] for u in o]
+-    blocks=[(u[0],u[4]) for u in o];bl=[];[bl.append(b) for b in blocks if not bl or bl[-1]!=b]
+-    per_block_ok=all(sorted((u[1],u[2],u[3]) for u in o if (u[0],u[4])==b)==sorted(
+-        [('S5h',m,t) for t in FM.TRIAL_TASKS for m in ('P1','P2')] if b[0]=='trial' else [(c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks]) for b in bl)
+-    mains=[[tuple(u[1:4]) for u in o if u[0]=='main' and u[4]==r] for r in (1,2,3)]
+     dirs={SO.unit_dir(u[1],u[2],u[3],u[4]) for u in o};bases={(u[1],u[4]):SO.results_base(u[1],u[4]) for u in o}
+-    case('order',dict(total_292=len(o)==292,unique=len(set(keys))==292,deterministic=o==o2,
+-                      blocks=bl==[('trial',1),('main',1),('main',2),('main',3)],
+-                      phase_counts=(phases.count('trial'),phases.count('main'))==(4,288),each_unit_once_per_block=per_block_ok,
+-                      trial_tasks_not_main=not set(FM.TRIAL_TASKS)&set(tasks),only_S5h=all(u[1]=='S5h' for u in o),
+-                      permutations_differ=mains[0]!=mains[1]!=mains[2] and mains[0]!=mains[2],
+-                      unit_dirs_unique=len(dirs)==292,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
+-                      result_bases_unique=len(set(bases.values()))==len(bases)==3),first_units=[SO.unit_key(u) for u in o[:6]])
++    case('order',dict(total_96=len(o)==96,unique=len(set(keys))==96,deterministic=o==o2,phase_counts=phases.count('main')==96,
++                      only_S5h=all(u[1]=='S5h' for u in o),only_rep1=all(u[4]==1 for u in o),
++                      each_once=sorted((u[2],u[3]) for u in o)==sorted((m,t) for m in ('P1','P2') for t in tasks),
++                      not_sorted=[(u[2],u[3]) for u in o]!=sorted((u[2],u[3]) for u in o),
++                      unit_dirs_unique=len(dirs)==96,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
++                      result_bases_unique=len(set(bases.values()))==len(bases)==1),first_units=[SO.unit_key(u) for u in o[:6]])
+     # 2. ResultSaver rep base (scratch)
+     import sys
+     sys.path.insert(0,str(support.REPO))
+--- strongrule_c1_14b_20261123/evaluation_prompt_check.py
++++ s5h_posthoc_c1_32b_20261201/evaluation_prompt_check.py
+@@ -12,7 +12,7 @@
+     import strategies as STR
+     from evaluation.agents.openai_agent import OpenAIAgent
+     A,_=STR.make_classes()
+-    kw=dict(model='qwen2.5:14b',api_key='toolmaze-local-dummy-not-a-secret',base_url='http://127.0.0.1:11436/v1',temperature=0.0,max_tokens=2048)
++    kw=dict(model='qwen2.5:32b',api_key='toolmaze-local-dummy-not-a-secret',base_url='http://127.0.0.1:11436/v1',temperature=0.0,max_tokens=2048)
+     out={}
+     for mode in ('P1','P2'):
+         agents={'S0a':OpenAIAgent(**kw),'S2h':A(strategy='S2h',**kw),'S5h':A(strategy='S5h',**kw)}
+--- strongrule_c1_14b_20261123/local_config.json
++++ s5h_posthoc_c1_32b_20261201/local_config.json
+@@ -1,7 +1,7 @@
+ {
+   "agent": {
+     "type": "openai",
+-    "model": "qwen2.5:14b",
++    "model": "qwen2.5:32b",
+     "temperature": 0.0,
+     "max_tokens": 2048,
+     "api_key": "toolmaze-local-dummy-not-a-secret",
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/strongrule_c1_14b_20261123/data/c1",
+-    "output_dir": "<DATA_DIR>/strongrule_c1_14b_20261123/results",
++    "task_dir": "<DATA_DIR>/s5h_posthoc_c1_32b_20261201/data/c1",
++    "output_dir": "<DATA_DIR>/s5h_posthoc_c1_32b_20261201/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+--- confirm_c1_32b_20261116/warmup.py
++++ s5h_posthoc_c1_32b_20261201/warmup.py
+@@ -11,13 +11,13 @@
+ import sys
+ import time
+ import urllib.request
+-from support import OUT,DIGEST,read,append,now,sha,install_guard
++from support import OUT,DIGEST,PLAN_FILE,read,append,now,sha,install_guard   # s5h_posthoc_c1_32b_20261201: plan file = PLAN_FILE
+ 
+ def main(purpose):
+     install_guard(11436)
+     import strategy_observed as SO
+-    plan=read(OUT/'EXPERIMENT_PLAN.json');w=plan['execution_procedure']['warmup'];srv=plan['server']
+-    rec=dict(purpose=purpose,at=now(),plan_sha256=sha(OUT/'EXPERIMENT_PLAN.json'))
++    plan=read(OUT/PLAN_FILE);w=plan['execution_procedure']['warmup'];srv=plan['server']
++    rec=dict(purpose=purpose,at=now(),plan_sha256=sha(OUT/PLAN_FILE))
+     op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+     ok=False
+     try:
+--- strongrule_c1_14b_20261123/freeze_s5h.py
++++ s5h_posthoc_c1_32b_20261201/freeze_s5h.py
+@@ -1,10 +1,7 @@
+-"""S5h(강한 규칙 기준선) 실험 계획 고정 (2026-11-23 사용자 지시, 노트 유지 답변 반영). 네트워크·모델 호출 없음.
+-main_c1_14b_20261113/freeze_main.py를 바탕으로 한다. 모델·설정·과제·서버는 14B 본실험과 같다.
+-- 단위 (phase, strategy, mode, task, rep)
+-  - phase 'trial': S5h × P1·P2 × 개발 과제 C1_task_019·C1_task_020 × rep1 = 4단위, 고정 순서. 이 과제들은 본실험 48과제 밖이며 strategies_v2_20261112 계획 항목을 쓴다.
+-  - phase 'main': S5h × P1·P2 × 48과제(C1_task_031~078) × rep1~3 = 288단위.
+-    - rep 블록 1, 2, 3을 차례로 돈다. 블록 안은 고정 시드 순열 random.Random(f'{SEED}|main|rep{rep}')이다.
+-- 드라이버는 phase별로 따로 실행한다(strategy_observed.py run trial / run main). 시험 단위와 본 단위의 결과는 합치지 않는다.
++"""Qwen2.5-32B S5h 사후 추가 실험 계획 고정 (2026-12-01 사용자 승인, DECISION_LOG.md). 네트워크·모델 호출 없음.
++strongrule_c1_14b_20261123/freeze_s5h.py를 바탕으로 다시 썼다. 모델·설정·과제·서버·warm-up·시간 초과 규칙은 confirm_c1_32b_20261116 계획에서 그대로 가져온다.
++- 단위 (phase, strategy, mode, task, rep): phase 'main'만, S5h × P1·P2 × 48과제(C1_task_031~078) × rep1 = 96단위.
++  순서는 고정 시드 순열 random.Random(f'{SEED}|main|rep1')이다. trial 단계는 없다.
+ 사용: python freeze_s5h.py"""
+ import copy
+ import importlib.metadata
+@@ -12,91 +9,88 @@
+ from pathlib import Path
+ from support import OUT,ROOT,COMMIT,DIGEST,PLAN_FILE,read,sha,save,now,install_guard
+ 
+-M14=ROOT/'main_c1_14b_20261113'
++C32=ROOT/'confirm_c1_32b_20261116'
++SR=ROOT/'strongrule_c1_14b_20261123'
+ SEL=ROOT/'strategies_v2_20261112'/'MAIN_TASK_SELECTION.json'
+-TRIAL_SRC=ROOT/'strategies_v2_20261112'/'EXPERIMENT_PLAN.json'
+-TRIAL_TASKS=['C1_task_019','C1_task_020']
+-SEED=20261123
++SEED=20261201
+ CONDITIONS=['S5h']
+ SERVER=dict(pid=<PID>,gpu='<GPU_UUID>',digest=DIGEST,port=11436)
+ 
+ def build_order(tasks):
+-    order=[['trial','S5h',m,t,1] for t in TRIAL_TASKS for m in ('P1','P2')]
+-    for rep in (1,2,3):
+-        block=[['main','S5h',m,t,rep] for m in ('P1','P2') for t in tasks];random.Random(f'{SEED}|main|rep{rep}').shuffle(block);order+=block
+-    return order
++    block=[['main','S5h',m,t,1] for m in ('P1','P2') for t in tasks];random.Random(f'{SEED}|main|rep1').shuffle(block);return block
+ 
+ ANALYSIS=dict(
+-    scope='추가 분석이다. 14B 본실험(main_c1_14b_20261113)의 주 비교 묶음(8개)과는 별개이며, 본실험 결과는 읽기만 하고 합치거나 바꾸지 않는다.',
+-    analysis_set=dict(primary='14B 본실험 P0_baseline에서 3회 중 2회 이상 PASS인 33과제(본실험 주 분석 집합과 같음)',
+-                      sensitivity=['48과제 전체','14B 본실험 P0_baseline 3/3 PASS 과제']),
+-    unit_outcome='S5h 단위는 outcome OK만 유효하다. 본실험 S2h·S0a 단위는 본실험 규칙(outcome OK 또는 echo 표시, 수정안 1)을 따른다.',
+-    primary_metric=dict(name='대응 성공(구분 성공)',unit_definition='같은 과제·조건·rep에서 P1 공식 PASS이고 P2 공식 PASS',
+-                        task_majority='3회 중 2회 이상(유효 rep 2회 이상 필요), 본실험과 같은 규칙'),
+-    comparisons=[['S5h','S2h'],['S5h','S0a']],
+-    tests=dict(binary='과제 수준 다수결 결과에 exact McNemar(불일치 쌍 b, c, 양측 이항, b+c=0이면 p=1)',
+-               multiplicity='이 두 비교 안에서만 Holm 보정',
+-               ci='과제 부트스트랩 95% 백분위 구간(numpy default_rng(20261113), 10,000회). 비율과 차이에 적용한다',
+-               wilson='과제 수준 다수결 성공 수 / 유효 과제 수에 Wilson 95% 점수 구간'),
+-    secondary=['P1 PASS, P2 PASS (Wilson 포함)','공식 PRR, RC(metrics.py 수정 없이)','도구 호출 수, 모델 호출 수, 토큰, 시간 (S2h·S0a와 나란히)',
+-               'P1 경로 비교(S5h P1과 S2h P1의 과제·rep 단위 일치, 원인 분류)',
+-               'P2: 실행기 종료 비율, 재시도 전 모델의 다른 행동, 고정 문구의 judge 채점, P2 PASS가 실행기 산출임을 표시',
+-               '실제 기준 검사(thesis_checks_20261118의 CHECK_CRITERIA 기준 2)'],
+-    sources_read_only=dict(main_14b=str(M14),thesis_checks=str(ROOT/'thesis_checks_20261118')))
++    scope='사후 추가 실험의 분석이다. 32B 확인 실험(confirm_c1_32b_20261116)의 S0a·S2h·P0_baseline 단위는 읽기만 하고 바꾸거나 합치지 않는다.',
++    analysis_set=dict(primary='32B 확인 실험 P0_baseline rep1이 유효하고 공식 PASS인 40과제(32B 기존 주 분석 집합과 같음)',sensitivity=['48과제 전체']),
++    unit_outcome='S5h 단위는 outcome OK만 유효하다. 32B S0a·S2h 단위는 기존 규칙(outcome OK 또는 echo 표시)을 따른다. 무효는 결측이며 PASS/FAIL로 세지 않는다.',
++    metrics=dict(primary='대응 성공 = 같은 과제·조건·rep1에서 P1 공식 PASS이고 P2 공식 PASS',secondary=['P1 PASS','P2 PASS']),
++    comparisons=[['S5h','S0a'],['S5h','S2h']],
++    tests=dict(binary='과제 수준 rep1 값에 exact McNemar(불일치 쌍 b=S5h만 성공, c=대조만 성공, 양측 이항 p=0.5, b+c=0이면 p=1). 짝은 두 조건 모두 결측이 아닌 과제',
++               multiplicity='이 두 비교 안에서 지표(대응 성공, P1, P2)마다 Holm 보정',wilson='성공 과제 수 / 결측 아닌 과제 수에 Wilson 95% 점수 구간(z=1.959964)',
++               no_bootstrap='부트스트랩은 하지 않는다'),
++    cost=dict(per_unit=['모델 요청 수(RUN.json SDK_requests, wire_requests)','입력 토큰·출력 토큰(공식 trace/관측 기록의 응답 usage 합)','시간(RUN.json elapsed_sec)',
++                        '실행된 도구 호출 수(sandbox_dispatches)','자동 재시도 수(harness_auto_retries)'],
++              compare='S5h와 32B 기존 S2h·S0a를 같은 40과제·모드별로 나란히 놓는다(합계, 단위 평균, 중앙값). 검정하지 않는다'),
++    s5h_specific=['실행기 종료(harness_terminated) 단위 수와 그 단위의 공식 판정','종료 단위의 P2 PASS는 실행기 고정 문구로 만들어진 것임을 표시'],
++    integrity=['단위마다 integrity.check(amendment 1 note_audit, s5h_checks) — 드라이버가 실행 중 검사하고 실패 시 정지',
++               '실행 뒤 TIMEOUT_FLAGS.json(timeout_flags.py) 표시 단위 수',
++               '실행 뒤 모든 단위 RUN.json의 model·model_digest·plan_sha256 확인',
++               '실행 뒤 첫 요청 동일성: 각 S5h 단위의 첫 wire 요청 본문이 32B 확인 실험의 같은 과제·모드 S2h rep1 단위 첫 wire 요청 본문과 바이트 동일한지(같은 프롬프트·도구·설정 확인용, 보고만)'],
++    later='이 결과는 재분석 3단계(reanalysis_c1_20261201의 B2·B3 표)에 추가한다. 그 기준은 그 폴더의 별도 기준 문서로 고정한다.',
++    sources_read_only=dict(confirm_32b=str(C32),strongrule_14b=str(SR)))
+ 
+ RULES=dict(
+-    stop='환경 장애(worker exit != 0, 전송 오류), 무결성 실패, 단위 전 서버 확인 실패(PID <PID>, CUDA_VISIBLE_DEVICES <GPU_UUID>, qwen2.5:14b digest)가 나면 즉시 멈춘다',
++    stop='환경 장애(worker exit != 0, 전송 오류), 무결성 실패, 단위 전 서버 확인 실패(PID <PID>, CUDA_VISIBLE_DEVICES <GPU_UUID>, qwen2.5:32b digest)가 나면 즉시 멈춘다',
++    timeout='시간 초과·SDK 재요청은 32B 확인 실험 timeout_policy와 같다: 단위별로 기록·표시하고 실행은 계속한다',
+     started_unit='RUN.json이 있는 단위는 시작된 것으로 본다. 실패하거나 중단되면 실패로 기록하고 다시 돌리지 않는다',
+-    resume='시작하지 않은 단위만 사용자 승인 뒤 "strategy_observed.py resume <phase>"로 이어 간다',
+-    trial_gate='trial 4단위가 모두 끝난 뒤 trial_gate.py가 다음 세 가지를 확인한다. 하나라도 실패하면 main을 시작하지 않는다.'
+-               ' (1) 모든 단위 outcome OK(amendment 1의 (i)(ii)(iii)을 포함한 integrity.check 통과)'
+-               ' (2) timeout_flags 표시 0건(SDK 재요청, 응답 없는 요청, SDK 호출 오류, Agent 전송 재시도 모두 0)'
+-               ' (3) judge 정상 채점(평가 JSON에 pass 키가 있고 RUN.official_pass와 같음, judge_model_calls=0)',
+-    no_replace='기존 결과는 바꾸거나 합치지 않는다. trial 결과도 main과 합치지 않는다')
++    resume='시작하지 않은 단위만 사용자 승인 뒤 warm-up(warmup.py resume) 다음 "strategy_observed.py resume main"으로 이어 간다',
++    no_replace='기존 결과는 바꾸거나 합치지 않는다')
+ 
+ def main():
+     import strategy_observed as SO
+     for f in SO.MOCK_FILES:assert read(OUT/f)['all_passed'],f
+     assert not (OUT/PLAN_FILE).exists();install_guard(None)
+     env=read(OUT/'ENVIRONMENT_CHECK.json');assert env['matches'] and env['expected_digest']==DIGEST and env['server_pid']==SERVER['pid']
++    assert sha(C32/'EXPERIMENT_PLAN.json')==(C32/'EXPERIMENT_PLAN.sha256').read_text().strip()
++    assert sha(SR/'EXPERIMENT_PLAN_S5H.json')==(SR/'EXPERIMENT_PLAN_S5H.sha256').read_text().strip()
++    p32=read(C32/'EXPERIMENT_PLAN.json');psr=read(SR/'EXPERIMENT_PLAN_S5H.json')
++    assert p32['model']=='qwen2.5:32b' and p32['model_digest']==DIGEST and p32['server']==SERVER and p32['commit']==COMMIT
+     sel=read(SEL);assert sel['enough'] and sel['selected_count']==48 and sel['revision']=='08b0239a98b0b07839d673f5bc0ef7d836db9296'
+-    p14=read(M14/'EXPERIMENT_PLAN.json');assert sha(M14/'EXPERIMENT_PLAN.json')==(M14/'EXPERIMENT_PLAN.sha256').read_text().strip()
+-    src=read(TRIAL_SRC);tasks=[]
+-    entries=list(sel['selected'])+[next(t for t in src['tasks'] if t['task_id']==tid) for tid in TRIAL_TASKS]
+-    assert not set(TRIAL_TASKS)&set(sel['task_order'])
+-    for e in entries:
++    tasks=[]
++    for e in sel['selected']:
+         t=copy.deepcopy(e)
+         for k,h in [('path','sha256'),('P1_path','P1_sha256'),('P2_path','P2_sha256')]:assert sha(Path(t[k]))==t[h]
+         for m in t['audited_modules'].values():assert sha(Path(m['path']))==m['sha256']
+         tasks.append(t)
+-    assert [t['task_id'] for t in tasks[:48]]==[t['task_id'] for t in p14['tasks']]
+-    order=build_order(sel['task_order'])
+-    assert len(order)==4+288 and len({tuple(u) for u in order})==len(order)
++    assert [t['task_id'] for t in tasks]==[t['task_id'] for t in p32['tasks']]==sel['task_order']==p32['task_order']
++    assert all(a['sha256']==b['sha256'] and a['P1_sha256']==b['P1_sha256'] and a['P2_sha256']==b['P2_sha256'] for a,b in zip(tasks,p32['tasks']))
++    order=build_order(sel['task_order']);assert len(order)==96 and len({tuple(u) for u in order})==96
+     import strategies as STR
+     from evaluation_prompt_check import prompts_identical
+-    names=['support.py','prepare.py','env_check.py','official_observed.py','strategies.py','strategy_observed.py','integrity.py','mock_strategies.py','mock_rep.py',
+-           'freeze_s5h.py','holdout_functions.py','safety_review.py','nondeterminism.py','aux_metrics_reference.py','mock_integrity_amend1.py','mock_s5h.py',
+-           'timeout_flags.py','trial_gate.py','launch_s5h.sh','evaluation_prompt_check.py']
+-    plan=dict(status='FROZEN_BEFORE_S5H_MODEL_CALLS',created_at=now(),commit=COMMIT,model='qwen2.5:14b',model_digest=DIGEST,ollama_version='0.23.2',
+-              base_url='http://127.0.0.1:11436/v1',settings=p14['settings'],context_configuration=p14['context_configuration'],
+-              source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=sel['task_order'],trial_tasks=TRIAL_TASKS,phases=['trial','main'],
+-              conditions=CONDITIONS,strategies=STR.STRATEGIES,templates=STR.TEMPLATES,max_auto_retries=STR.MAX_AUTO_RETRIES,server=SERVER,seed=SEED,
+-              s5h_definition=dict(
+-                  same_as_S2h=['시스템 프롬프트(공식 섭동 프롬프트 = S0a·S2h, 바이트 동일)','오류 판정 strategies.is_error','자동 재시도 1회(MAX_AUTO_RETRIES S2=1, 같은 이름·인자)',
+-                               '재시도를 별도 tool_call로 공식 trace에 기록','재시도 성공 시 성공 결과 + S2 노트를 모델에 전달(사용자 답변 2026-11-23: S2h와 같은 노트 유지)'],
+-                  only_difference='재시도도 오류이면 모델을 더 호출하지 않고 실행기가 고정 최종 답변으로 에피소드를 끝낸다(StrategyAgent.step이 모델 호출 없이 반환)',
+-                  fixed_final_answer=STR.T_S5_STOP,error_text='strategies.error_text(재시도 결과) = error 값(+details가 있으면 괄호 안에 덧붙임)',
+-                  records=['harness_termination.jsonl','RUN.json harness_terminated=true, final_answer_source="harness", stop_reason=HARNESS_TERMINATED'],
+-                  judge='공식 JudgeSystem을 그대로 쓴다. trace 형식은 S2h와 같다(도구 호출, 자동 재시도 호출, final_answer). 노트는 trace에 들어가지 않는다(note_audit (i))',
+-                  note_on_definition='지시서의 "재시도 성공 시 노트 없이 전달"은 "S2h와의 차이는 마지막 처리 하나뿐"과 함께 성립하지 않는다. 사용자 답변에 따라 노트를 유지했다',
+-                  prompt_check=prompts_identical()),
+-              run_order_list=order,run_order='trial 4단위(고정 순서) / main 288단위: rep 블록 1, 2, 3을 차례로, 블록 안은 고정 시드 순열; 각 단위 1회',
+-              units=dict(trial=4,main=288,total=len(order)),analysis=ANALYSIS,rules=RULES,
++    assert STR.TEMPLATES==p32['templates'] and STR.MAX_AUTO_RETRIES==p32['max_auto_retries']
++    proc=copy.deepcopy(p32['execution_procedure'])
++    proc['launch_command']='bash '+str(OUT/'launch_s5h_32b.sh')
++    proc['resume_command']='사용자 승인 후에만: warmup.py resume → strategy_observed.py resume main'
++    proc['warmup']['when']='본실행 시작 직전 1회(launch_s5h_32b.sh, warmup.py launch), 그리고 resume 직전 1회(사용자 승인 시). confirm_c1_32b_20261116과 같은 절차.'
++    proc['warmup']['records']=['WARMUP_LOG.jsonl (warmup.py, 덧붙이기만)','WARMUP_GPU.log (실행 스크립트, warm-up 전후 GPU 메모리)']
++    names=['support.py','prepare.py','env_check.py','official_observed.py','strategies.py','strategy_observed.py','integrity.py','mock_official.py','mock_p1.py','mock_p2.py',
++           'mock_strategies.py','mock_rep.py','mock_integrity_amend1.py','mock_s5h.py','freeze_s5h.py','holdout_functions.py','safety_review.py','nondeterminism.py',
++           'aux_metrics_reference.py','timeout_flags.py','evaluation_prompt_check.py','warmup.py','launch_s5h_32b.sh','DECISION_LOG.md']
++    plan=dict(status='FROZEN_BEFORE_S5H_MODEL_CALLS',post_hoc=True,
++              post_hoc_note='사후 추가 실험(post hoc). 32B 확인 실험과 다른 모델 결과를 본 뒤 2026-12-01 사용자가 승인했다. 32B 확인 실험의 사전 지정 분석을 대체하지 않는다.',
++              decision_log_sha256=sha(OUT/'DECISION_LOG.md'),created_at=now(),commit=COMMIT,model='qwen2.5:32b',model_digest=DIGEST,ollama_version='0.23.2',
++              base_url='http://127.0.0.1:11436/v1',settings=p32['settings'],context_configuration=p32['context_configuration'],
++              source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=sel['task_order'],p0_source='confirm_c1_32b_20261116 P0_baseline(rep1); 다시 돌리지 않음',
++              phases=['main'],conditions=CONDITIONS,strategies=STR.STRATEGIES,templates=STR.TEMPLATES,t_s5_stop=STR.T_S5_STOP,max_auto_retries=STR.MAX_AUTO_RETRIES,
++              server=SERVER,seed=SEED,execution_procedure=proc,timeout_policy=p32['timeout_policy'],
++              s5h_definition=dict(psr['s5h_definition'],source='strongrule_c1_14b_20261123/EXPERIMENT_PLAN_S5H.json s5h_definition 그대로',prompt_check=prompts_identical()),
++              run_order_list=order,run_order='main 96단위: 고정 시드 순열 random.Random("20261201|main|rep1"); 각 단위 1회',
++              units=dict(main=96,total=96),analysis=ANALYSIS,rules=RULES,
+               source_sha256={str(OUT/n):sha(OUT/n) for n in names},config_sha256=sha(OUT/'local_config.json'),
+-              derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),main_14b_plan=str(M14/'EXPERIMENT_PLAN.json'),main_14b_plan_sha256=sha(M14/'EXPERIMENT_PLAN.json'),
+-                                main_14b_amendment_1_sha256=sha(M14/'EXPERIMENT_PLAN_AMENDMENT_1.json'),trial_tasks_source=str(TRIAL_SRC),trial_tasks_source_sha256=sha(TRIAL_SRC),
+-                                code_diff=str(OUT/'CODE_DIFF_S5H.patch')),
+-              interpretation='14B 강한 규칙 기준선(S5h) 추가 실험. 기존 결과를 바꾸거나 합치지 않는다. 분석은 위 고정 명세를 따른다.',
++              derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),confirm_32b_plan=str(C32/'EXPERIMENT_PLAN.json'),confirm_32b_plan_sha256=sha(C32/'EXPERIMENT_PLAN.json'),
++                                strongrule_plan=str(SR/'EXPERIMENT_PLAN_S5H.json'),strongrule_plan_sha256=sha(SR/'EXPERIMENT_PLAN_S5H.json'),
++                                code_copied_from=str(SR),code_diff=str(OUT/'CODE_DIFF_S5H_32B.patch'),code_diff_sha256=sha(OUT/'CODE_DIFF_S5H_32B.patch')),
++              interpretation='Qwen2.5-32B S5h 사후 추가 실험. 기존 결과를 바꾸거나 합치지 않는다. 분석은 위 고정 명세를 따른다.',
+               package_versions={n:importlib.metadata.version(n) for n in read(ROOT/'records/environment.json')['packages']})
+     save(OUT/PLAN_FILE,plan);(OUT/'EXPERIMENT_PLAN_S5H.sha256').write_text(sha(OUT/PLAN_FILE)+'\n');print('FROZEN',len(order),sha(OUT/PLAN_FILE))
+ if __name__=='__main__':main()
+--- confirm_c1_32b_20261116/launch_main.sh
++++ s5h_posthoc_c1_32b_20261201/launch_s5h_32b.sh
+@@ -1,16 +1,22 @@
+ #!/bin/bash
+-# 본실행 시작 (2026-11-17 개정: 사용자 승인 1안). setsid + nohup, stdin /dev/null — Claude Code 세션과 무관하게 계속 실행.
+-# 순서: 계획 확인 → GPU 메모리 기록 → warm-up 1회(로드 전용, warmup.py launch; /api/ps 로드 확인) → GPU 메모리 기록 → 곧바로 드라이버 시작.
+-# warm-up이 실패하면 드라이버를 시작하지 않는다. 진행 기록: run_driver.log, RUN_STATE.json, UNIT_LOG.jsonl, WARMUP_LOG.jsonl, WARMUP_GPU.log.
++# Qwen2.5-32B S5h 사후 추가 실험 실행 (s5h_posthoc_c1_32b_20261201). setsid + nohup, stdin /dev/null — Claude Code 세션과 무관하게 계속 실행.
++# 순서: 계획 확인 → GPU 메모리 기록 → warm-up 1회(로드 전용, warmup.py launch) → GPU 메모리 기록 → main 96단위(strategy_observed.py run main).
++# warm-up이 실패하면 드라이버를 시작하지 않는다(confirm_c1_32b_20261116/launch_main.sh와 같은 절차).
++# 기록: launch_chain.log, WARMUP_LOG.jsonl, WARMUP_GPU.log, run_driver_main.log, RUN_STATE_main.json, UNIT_LOG_main.jsonl
+ set -e
+-R=<DATA_DIR>; M=$R/confirm_c1_32b_20261116
+-GPU=<GPU_UUID>
++export R=<DATA_DIR>; export M=$R/s5h_posthoc_c1_32b_20261201
++export GPU=<GPU_UUID>
+ cd "$M"
+-test ! -e RUN_STATE.json || { echo "RUN_STATE.json exists: never rerun (resume only after approval, launch_resume.sh)"; exit 1; }
+-test -s EXPERIMENT_PLAN.json && test "$(sha256sum EXPERIMENT_PLAN.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN.sha256)"
+-echo "$(date -Is) launch before_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> WARMUP_GPU.log
+-/usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/warmup.py" launch || { echo "warm-up failed: driver not started"; exit 1; }
+-echo "$(date -Is) launch after_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> WARMUP_GPU.log
+-setsid nohup /usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/strategy_observed.py" run > "$M/run_driver.log" 2>&1 < /dev/null &
++test ! -e RUN_STATE_main.json || { echo "RUN_STATE_main.json exists: never rerun (resume only after approval)"; exit 1; }
++test -s EXPERIMENT_PLAN_S5H.json && test "$(sha256sum EXPERIMENT_PLAN_S5H.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN_S5H.sha256)"
++setsid nohup bash -c '
++  PY="/usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 $R/.venv/bin/python -B -s"
++  echo "$(date -Is) launch before_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> "$M/WARMUP_GPU.log"
++  if ! $PY "$M/warmup.py" launch >> "$M/warmup_stdout.log" 2>&1; then echo "$(date -Is) warm-up FAILED: driver not started"; exit 0; fi
++  echo "$(date -Is) launch after_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> "$M/WARMUP_GPU.log"
++  echo "$(date -Is) main start"
++  $PY "$M/strategy_observed.py" run main > "$M/run_driver_main.log" 2>&1
++  echo "$(date -Is) main driver exit $? status $(python3 -c "import json;print(json.load(open(\"$M/RUN_STATE_main.json\"))[\"status\"])")"
++' > "$M/launch_chain.log" 2>&1 < /dev/null &
+ echo $! > "$M/DRIVER_PID"
+-echo "launched pid $(cat "$M/DRIVER_PID") at $(date -Is)"
++echo "launched chain pid $(cat "$M/DRIVER_PID") at $(date -Is)"

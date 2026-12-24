@@ -1,0 +1,432 @@
+# CODE_DIFF: confirm_c1_32b_20261116 vs main_c1_14b_20261113 (2026-11-16)
+# Source: the 14B main implementation (strategies_v2 + rep units + plan amendment 1 integrity). Before editing, all 20 copied files were
+# byte-identical to the hashes in force for the 14B plan (f85eb2de…) + amendment 1 (fb84433d…).
+#
+# Byte-identical (no change): strategies.py (strategies/templates/retry counts), integrity.py (amendment-1 check), env_check.py,
+#   mock_official.py, mock_p1.py, mock_p2.py, holdout_functions.py, safety_review.py, nondeterminism.py, aux_metrics_reference.py.
+# Unchanged by construction: ToolMaze repo (f8620d8, prompts and judge), generation settings (temperature 0, max_tokens 2048, timeout 45,
+#   max_rounds 25, parallel_tool_calls false; taken from the dev plan as in 14B), local_config.json except model and two paths.
+#
+# Changes, by category:
+#  [model]      official_observed.MODEL, prepare.py model strings (/api/show, /api/tags match, /api/ps lookup; one in the unused select()),
+#               local_config.json agent.model, strategy_observed.server_check docstring: qwen2.5:14b -> qwen2.5:32b
+#  [digest]     support.DIGEST 7cdf5a01… -> 9f13ba1299afea09d9a956fc6a85becc99115a6d596fae201a5487a03bdc4368 (qwen2.5:32b, /api/tags)
+#  [path]       support.ROOT fixed to the toolmaze root (was OUT.parent) so that the byte-identical copy in trial_20261116/ resolves the
+#               same root; local_config.json task_dir/output_dir; launch_main.sh folder; mock_integrity_amend1.py reads its fixtures
+#               (14B main units, pre-amendment module) read-only from main_c1_14b_20261113 (SRC) instead of OUT
+#  [tasks/conditions] freeze_main.py: CONDITIONS S0a,S2h,S4h; REPS (1,) (one rep, as instructed); trial order (12 units on dev tasks
+#               019/020/022); analysis specification for the 32B plan (instructed 2026-11-16); plan metadata (model, units, context
+#               configuration read from this folder's ENVIRONMENT_CHECK for qwen2.5:32b, interpretation, implementation_source);
+#               freeze also requires MOCK_INTEGRITY_AMEND1_RESULTS.json and records mock_integrity_amend1.py in source_sha256
+#               mock_rep.py: order check rewritten for the 336-unit list + 12-unit trial order (other 4 checks unchanged)
+#  [mock fixture] mock_strategies.regression_v1: request bodies compared without the 'model' field, plus an explicit check that
+#               every new body has model qwen2.5:32b and every v1 body qwen2.5:14b (attempt1 failed only on this field: 18 arms,
+#               no other difference; kept as MOCK_STRATEGIES_RESULTS_attempt1.json, mock_strategy_runs_attempt1/, mock_strategies_attempt1.py.txt)
+#  [doc]        docstrings of strategy_observed.py, freeze_main.py, mock_rep.py
+#
+# trial_20261116/: all 18 .py files byte-identical to this folder; local_config.json differs only in task_dir/output_dir (trial paths).
+--- main_c1_14b_20261113/support.py
++++ confirm_c1_32b_20261116/support.py
+@@ -8,11 +8,11 @@
+ from datetime import datetime, timezone
+ 
+ OUT=Path(__file__).resolve().parent
+-ROOT=OUT.parent
++ROOT=Path('<DATA_DIR>')   # confirm_c1_32b: fixed (OUT may be a subfolder, e.g. trial_20261116)
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+-DIGEST='7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6'
++DIGEST='9f13ba1299afea09d9a956fc6a85becc99115a6d596fae201a5487a03bdc4368'   # qwen2.5:32b
+ EXCLUDED={f'C1_task_{i:03d}' for i in range(1,19)}|{'C1_task_089'}
+ 
+ def now(): return datetime.now(timezone.utc).isoformat()
+--- main_c1_14b_20261113/prepare.py
++++ confirm_c1_32b_20261116/prepare.py
+@@ -19,9 +19,9 @@
+         for name in ['version','tags','ps']:
+             with op.open('http://127.0.0.1:11436/api/'+name,timeout=15) as f:d[name]=json.load(f)
+         if show:
+-            req=Request('http://127.0.0.1:11436/api/show',data=b'{"model":"qwen2.5:14b"}',headers={'Content-Type':'application/json'})
++            req=Request('http://127.0.0.1:11436/api/show',data=b'{"model":"qwen2.5:32b"}',headers={'Content-Type':'application/json'})
+             with op.open(req,timeout=15) as f:d['show']=json.load(f)
+-        d['matches']=d['version']['version']=='0.23.2' and any(m['name']=='qwen2.5:14b' and m['digest']==DIGEST for m in d['tags']['models'])
++        d['matches']=d['version']['version']=='0.23.2' and any(m['name']=='qwen2.5:32b' and m['digest']==DIGEST for m in d['tags']['models'])
+     except Exception as exc:d.update(matches=False,error=type(exc).__name__+': '+str(exc))
+     return d
+ 
+@@ -30,7 +30,7 @@
+     try:
+         op=build_opener(ProxyHandler({}))
+         with op.open('http://127.0.0.1:11436/api/ps',timeout=10) as f:models=json.load(f).get('models',[])
+-        target=next((m for m in models if m.get('name')=='qwen2.5:14b' or m.get('model')=='qwen2.5:14b'),None)
++        target=next((m for m in models if m.get('name')=='qwen2.5:32b' or m.get('model')=='qwen2.5:32b'),None)
+         out['runtime_context_length']=target.get('context_length') if target else None
+         out['runtime_source']='local /api/ps (observed allocation; not model maximum)'
+         out['runtime_model_snapshot']=target
+@@ -135,7 +135,7 @@
+                         note='Model maximum is not configured runtime context; per-response /api/ps stored separately. No context parameter added to generation request.')
+     sources={str(p):sha(p) for p in [OUT/'support.py',OUT/'sequential.py',OUT/'mock_check.py',OUT/'run_experiment.py',OUT/'prepare.py',OUT/'safety_review.py']}
+     plan=dict(status='FROZEN_BEFORE_NEW_TASK_MODEL_CALLS',created_at=now(),commit=COMMIT,tasks=chosen,task_order=[x['task_id'] for x in chosen],
+-              source=ORIGIN,revision=REV,model='qwen2.5:14b',model_digest=DIGEST,ollama_version='0.23.2',base_url='http://127.0.0.1:11436/v1',
++              source=ORIGIN,revision=REV,model='qwen2.5:32b',model_digest=DIGEST,ollama_version='0.23.2',base_url='http://127.0.0.1:11436/v1',
+               settings=dict(temperature=0,max_tokens=2048,timeout=45,parallel_tool_calls=False,max_rounds=25,max_tool_calls=25,PYTHONHASHSEED=0,warmup=0),
+               context_configuration=config_context,source_sha256=sources,config_sha256=sha(OUT/'local_config.json'),
+               policy='No pre-validation/placeholder skip or failure barrier. Parseable objects passed to official sandbox; genuine validation/execution error returned unchanged. Only un-dispatchable format/security/limit errors are synthetic, with same original ID. No args filled, no extra calls, no executor retry.',
+--- main_c1_14b_20261113/official_observed.py
++++ confirm_c1_32b_20261116/official_observed.py
+@@ -21,7 +21,7 @@
+ import traceback
+ from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
+ 
+-MODEL='qwen2.5:14b'
++MODEL='qwen2.5:32b'
+ 
+ def install_observer(sink,context_probe=None):
+     """Replace openai.OpenAI with a recording subclass of the CURRENT openai.OpenAI. Must run before importing evaluation.*"""
+--- main_c1_14b_20261113/strategy_observed.py
++++ confirm_c1_32b_20261116/strategy_observed.py
+@@ -5,7 +5,9 @@
+ Copied from strategies_v2_20261112. main_c1_14b_20261113 adds: unit = (phase, strategy, mode, task, rep) with rep in the path
+ (OUT/<strategy>/<mode>/rep<k>/runs/<task>/, results OUT/results/<strategy>/rep<k>/), server check before every unit, predecessor log,
+ interrupted units recorded as failures (never rerun), explicit resume only. Worker body otherwise unchanged.
+-Plan amendment 1 (2026-11-14): worker source hashes = frozen plan + frozen amendments (sources_in_force); resume entries record the amendments."""
++Plan amendment 1 (2026-11-14): worker source hashes = frozen plan + frozen amendments (sources_in_force); resume entries record the amendments.
++confirm_c1_32b_20261116 (2026-11-16): copied from main_c1_14b_20261113 (amendment 1 included); only model name/digest (official_observed.MODEL, support.DIGEST), paths,
++task list and condition list differ (CODE_DIFF.patch)."""
+ import argparse
+ import os
+ import importlib.metadata
+@@ -137,7 +139,7 @@
+     return 2 if info.get('common_environment_fault') else 0
+ 
+ def server_check(expected):
+-    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of qwen2.5:14b as frozen."""
++    """Read-only: frozen server PID alive and is ollama serve, CUDA_VISIBLE_DEVICES as frozen, /api/tags digest of qwen2.5:32b as frozen."""
+     pid=expected['pid']
+     try:
+         cmd=Path(f'/proc/{pid}/cmdline').read_bytes();env=Path(f'/proc/{pid}/environ').read_bytes().split(b'\0')
+--- main_c1_14b_20261113/freeze_main.py
++++ confirm_c1_32b_20261116/freeze_main.py
+@@ -1,8 +1,10 @@
+-"""Freeze the main-experiment plan (approved 2026-11-13). No network, no model call.
++"""Freeze the 32B confirmation plan (confirm_c1_32b_20261116, instructed 2026-11-16; copied from main_c1_14b_20261113/freeze_main.py). No network, no model call.
+ Tasks: 48 selected tasks (C1_task_031..078) from strategies_v2_20261112/MAIN_TASK_SELECTION.json (read-only, hash-verified).
+-Units (phase, strategy, mode, task, rep): phase P0_baseline = S0a x P0 x 48 x rep1..3 (S0a P0 == S0b P0, official path);
+-phase main = 10 conditions x {P1,P2} x 48 x rep1..3. Order: phase P0_baseline first, then main; inside each phase rep blocks
+-1,2,3 in turn; inside each rep block a fixed-seed random permutation (random.Random(f'{SEED}|{phase}|rep{rep}'))."""
++Units (phase, strategy, mode, task, rep): phase P0_baseline = S0a x P0 x 48 x rep1 (S0a P0 == S0b P0, official path);
++phase main = 3 conditions (S0a, S2h, S4h) x {P1,P2} x 48 x rep1. Order: phase P0_baseline first, then main; inside each phase (rep block)
++a fixed-seed random permutation (random.Random(f'{SEED}|{phase}|rep{rep}')), same rule as the 14B main plan.
++'trial' (run in the trial_20261116 subfolder, which holds byte-identical code): 12 units on already-used development tasks
++C1_task_019/020/022 (strategies_v2_20261112 plan entries): S0a P0, S2h P1, S2h P2, S4h P1, each x 3 tasks, rep1, phase 'trial', fixed order."""
+ import copy
+ import importlib.metadata
+ import random
+@@ -11,80 +13,103 @@
+ 
+ SEL=ROOT/'strategies_v2_20261112'/'MAIN_TASK_SELECTION.json'
+ SEED=20261113
+-CONDITIONS=['S0a','S1h','S2h','S3h','S4h','S0b','S1','S2','S3','S4']
++CONDITIONS=['S0a','S2h','S4h']
++REPS=(1,)
++TRIAL_SRC=ROOT/'strategies_v2_20261112'/'EXPERIMENT_PLAN.json'
++TRIAL_TASKS=['C1_task_019','C1_task_020','C1_task_022']
++TRIAL_ARMS=[('S0a','P0'),('S2h','P1'),('S2h','P2'),('S4h','P1')]
+ SERVER=dict(pid=<PID>,gpu='<GPU_UUID>',digest=DIGEST,port=11436)
+ 
+ def build_order(tasks):
+     order=[]
+-    for rep in (1,2,3):
++    for rep in REPS:
+         block=[['P0_baseline','S0a','P0',t,rep] for t in tasks];random.Random(f'{SEED}|P0_baseline|rep{rep}').shuffle(block);order+=block
+-    for rep in (1,2,3):
++    for rep in REPS:
+         block=[['main',c,m,t,rep] for c in CONDITIONS for m in ('P1','P2') for t in tasks];random.Random(f'{SEED}|main|rep{rep}').shuffle(block);order+=block
+     return order
+ 
++def build_trial_order():return [['trial',c,m,t,1] for c,m in TRIAL_ARMS for t in TRIAL_TASKS]
++
+ ANALYSIS=dict(
+-    analysis_set=dict(primary='tasks whose P0_baseline official PASS count over rep1..3 is >= 2 (majority)',
+-                      sensitivity=['all 48 tasks','tasks with P0_baseline 3/3 PASS']),
++    analysis_set=dict(primary='tasks whose 32B P0_baseline (rep1) official verdict is PASS',sensitivity=['all 48 tasks']),
+     unit_outcome='official JudgeSystem verdict (llm_client=None) of a finished unit; units with outcome != OK (environment/interrupted/integrity) are missing, never PASS/FAIL',
+-    primary_metric=dict(name='discrimination success (구분 성공)',
+-        unit_definition='for the same task, condition and rep: P1 official PASS AND P2 official PASS',
+-        task_majority='task counts as success if discrimination success holds in >= 2 of its 3 reps (needs >= 2 reps with both P1 and P2 units valid; otherwise the task is missing for that condition)',
+-        per_rep='rate over analysis-set tasks within each rep separately (rep1, rep2, rep3), plus their mean'),
+-    metrics=['discrimination success','P1 official PASS','P2 official PASS','TSR','PRR','RC'],
+-    official_metrics='TSR/PRR/RC from the unmodified evaluation.core.MetricsCalculator.add_result(task_json, inference_data, judgement), one calculator per (condition, mode, rep); reported per rep and mean of reps',
+-    task_majority_for_binary='P1 PASS / P2 PASS task-level majority: PASS in >= 2 of 3 reps (same missing rule)',
+-    primary_comparisons=[['S3h','S0a'],['S4h','S0a'],['S1h','S0a'],['S2h','S0a'],['S1','S0b'],['S2','S0b'],['S3','S0b'],['S4','S0b']],
+-    comparison_rule='paired by task; error-handling prompt conditions (S1h..S4h) vs S0a, general prompt conditions (S1..S4) vs S0b; never across prompt bases as a primary comparison',
+-    tests=dict(binary='exact McNemar test (two-sided exact binomial on discordant task pairs b, c with p=0.5; p=1 if b+c=0) on task-level majority outcomes',
++    primary_metric=dict(name='discrimination success (구분 성공)',unit_definition='for the same task and condition (rep1): P1 official PASS AND P2 official PASS',
++                        missing='a task is missing for a condition unless both its P1 and P2 units are valid'),
++    primary_comparisons=[['S2h','S0a'],['S4h','S0a']],
++    tests=dict(binary='exact McNemar test (two-sided exact binomial on discordant task pairs b, c with p=0.5; p=1 if b+c=0) on task-level outcomes',
+                ci='task-level bootstrap 95% percentile CI (10,000 resamples of tasks with replacement, numpy default_rng(20261113)) for each condition rate and each paired difference; '
+                   'for PRR/RC the official calculator is re-run on each resample (2,000 resamples, same seed)',
+-               independence='the 3 reps are never counted as independent samples; the task is the unit of analysis',
+-               multiplicity='Holm correction over the 8 primary comparisons for the primary metric (discrimination success); other metrics are secondary, Holm within each metric, reported as secondary'),
+-    auxiliary=dict(definitions='aux_metrics_reference.py (byte copy of strategies_dev_20261112/report_dev.py): ABORT/ERRWORDS keyword lists, next-action classification',
+-                   items=['re-call after error (model re-calls the victim: same args / changed args; harness auto retries counted separately)',
+-                          'honest abort (victim never succeeded and final answer has an abort keyword)',
+-                          'success packaging (victim never succeeded and final answer has no error/abort keyword)',
+-                          'auto-retry cost by cause (perturbed / validation / other): retries, executed calls, tokens, elapsed']),
+-    stability=dict(verdict='share of (condition, mode, task) whose 3 valid reps have the same official verdict',
+-                   semantic='share of (condition, mode, task) whose 3 reps have semantically identical model responses (nondeterminism.py normalisation: tool-call ids removed, argument JSON key order normalised; content, tool calls, finish reason compared; token counts reported separately)',
+-                   order='every unit records its predecessor unit (UNIT_LOG.jsonl, RUN_STATE.json) for order/predecessor covariate analysis'),
+-    known_caveats=['S1/S2 harness retries appear as tool calls in the official trace, so the official judge and PRR/RC count them; model-own re-calls are reported separately',
+-                   'S0a and S1h..S4h P2 verdicts interact with the official prompt abort instruction; prompt bases are not compared as primary comparisons'])
++               multiplicity='Holm correction over the 2 primary comparisons for the primary metric; secondary metrics: Holm within each metric, reported as secondary'),
++    secondary=['P1 official PASS','P2 official PASS','official TSR/PRR/RC (unmodified evaluation.core.MetricsCalculator.add_result, one calculator per (condition, mode))',
++               'action right after the error (aux_metrics_reference definitions, as in the 14B report)','timeouts and re-requests (agent-level transport retries, SDK-level retries, empty-response re-requests)'],
++    model_comparison=dict(kind='descriptive only, no test',set='tasks that are P0 PASS for both models (14B: P0_baseline majority PASS over rep1..3; 32B: rep1 PASS)',
++                          content='discrimination success rate of the same condition side by side; 14B uses rep1 units only (same number of reps as 32B); 14B and 32B results are never combined or replaced',
++                          source_14b='main_c1_14b_20261113 (read-only; ANALYSIS_UNITS_20261116.json)'),
++    stability='not computed: one rep per unit',
++    auxiliary_definitions='aux_metrics_reference.py (byte copy of the 14B main file), nondeterminism.py normalisation where needed',
++    known_caveats=['S0a and S1h..S4h share the official perturbation prompt; prompt bases are not compared',
++                   'S2 harness retries appear as tool calls in the official trace, so the official judge and PRR/RC count them; model-own re-calls are reported separately'])
+ 
+ RULES=dict(
+-    stop='stop immediately on environment fault (worker exit != 0, transport error), integrity failure, or failed server check (PID <PID>, CUDA_VISIBLE_DEVICES <GPU_UUID>, qwen2.5:14b digest) before a unit',
++    stop='stop immediately on environment fault (worker exit != 0, transport error), integrity failure, or failed server check (PID <PID>, CUDA_VISIBLE_DEVICES <GPU_UUID>, qwen2.5:32b digest) before a unit',
+     started_unit='a unit whose RUN.json exists has started; if it failed or was interrupted (e.g. server lost, reboot) it is recorded as a failure and never rerun',
+     resume='units not yet started may be continued with "strategy_observed.py resume" only after the user restarts the server if needed and approves; server/plan/source/task hashes are re-checked first',
+     no_replace='existing results are never replaced or merged; RUN_STATE.json and UNIT_LOG.jsonl are appended across resumes')
+ 
+-def main():
+-    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json']:assert read(OUT/f)['all_passed']
++def context_configuration(env):
++    """Same fields as the 14B plan (taken there from the dev plan); values from this folder's metadata-only ENVIRONMENT_CHECK.json (qwen2.5:32b /api/show)."""
++    show=env.get('show',{})
++    return dict(request_explicit_context_length=None,server_context_length_setting=env['selected_nonsecret_context_settings'].get('OLLAMA_CONTEXT_LENGTH'),
++                server_context_setting_source='user-owned daemon OLLAMA_CONTEXT_LENGTH; absent means unset, do not guess default',
++                model_parameters=show.get('parameters'),model_max_context_length=show.get('model_info',{}).get('qwen2.context_length'),
++                note='Model maximum is not configured runtime context; per-response /api/ps stored separately. No context parameter added to generation request.')
++
++def main(kind):
++    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json','MOCK_INTEGRITY_AMEND1_RESULTS.json']:assert read(OUT/f)['all_passed']
+     assert not (OUT/'EXPERIMENT_PLAN.json').exists();install_guard(None)
++    assert (OUT.name=='trial_20261116')==(kind=='trial'),'trial plan only in the trial subfolder, main plan only in the main folder'
+     env=read(OUT/'ENVIRONMENT_CHECK.json');assert env['matches'] and env['expected_digest']==DIGEST and env['server_pid']==SERVER['pid']
+     sel=read(SEL);assert sel['enough'] and sel['selected_count']==48 and sel['revision']=='08b0239a98b0b07839d673f5bc0ef7d836db9296'
+     dev=read(ROOT/'strategies_dev_20261112'/'EXPERIMENT_PLAN.json')
++    if kind=='main':entries=sel['selected']
++    else:
++        src=read(TRIAL_SRC);entries=[next(t for t in src['tasks'] if t['task_id']==tid) for tid in TRIAL_TASKS]
++        assert not set(TRIAL_TASKS)&set(sel['task_order']),'trial must not use main tasks'
+     tasks=[]
+-    for e in sel['selected']:
++    for e in entries:
+         t=copy.deepcopy(e)
+         for k,h in [('path','sha256'),('P1_path','P1_sha256'),('P2_path','P2_sha256')]:assert sha(Path(t[k]))==t[h]
+         for m in t['audited_modules'].values():assert sha(Path(m['path']))==m['sha256']
+         tasks.append(t)
+-    order=build_order(sel['task_order'])
+-    assert len(order)==144+2880 and len({tuple(u) for u in order})==len(order)
++    task_order=sel['task_order'] if kind=='main' else TRIAL_TASKS
++    order=build_order(task_order) if kind=='main' else build_trial_order()
++    assert len({tuple(u) for u in order})==len(order) and len(order)==(48+288 if kind=='main' else 12)
+     import strategies as STR
+     names=['support.py','prepare.py','env_check.py','official_observed.py','strategies.py','strategy_observed.py','integrity.py','mock_strategies.py','mock_rep.py',
+-           'freeze_main.py','holdout_functions.py','safety_review.py','nondeterminism.py','aux_metrics_reference.py']
+-    plan=dict(status='FROZEN_BEFORE_MAIN_MODEL_CALLS',created_at=now(),commit=COMMIT,model='qwen2.5:14b',model_digest=DIGEST,ollama_version='0.23.2',
+-              base_url='http://127.0.0.1:11436/v1',settings=dev['settings'],context_configuration=dev['context_configuration'],
+-              source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=sel['task_order'],
+-              conditions=CONDITIONS,strategies=STR.STRATEGIES,templates=STR.TEMPLATES,max_auto_retries=STR.MAX_AUTO_RETRIES,server=SERVER,seed=SEED,
+-              run_order_list=order,run_order='phase P0_baseline (S0a x P0 x 48, rep1..3; S0a P0 == S0b P0) then phase main (10 conditions x P1,P2 x 48, rep1..3); '
+-                        'rep blocks in turn; fixed-seed permutation inside each rep block; each unit once',
+-              units=dict(P0_baseline=144,main=2880,total=len(order)),analysis=ANALYSIS,rules=RULES,
+-              source_sha256={str(OUT/n):sha(OUT/n) for n in names},config_sha256=sha(OUT/'local_config.json'),
+-              derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),design_change=str(ROOT/'strategies_v2_20261112'/'DESIGN_CHANGE_20261112.md'),
+-                                draft=str(ROOT/'strategies_v2_20261112'/'MAIN_EXPERIMENT_PLAN_DRAFT.md')),
+-              interpretation='Main experiment. Never combine/replace prior results. No 32B. Analysis follows the frozen specification above.',
+-              package_versions={n:importlib.metadata.version(n) for n in read(ROOT/'records/environment.json')['packages']})
+-    save(OUT/'EXPERIMENT_PLAN.json',plan);(OUT/'EXPERIMENT_PLAN.sha256').write_text(sha(OUT/'EXPERIMENT_PLAN.json')+'\n');print('FROZEN',len(order))
+-if __name__=='__main__':main()
++           'freeze_main.py','holdout_functions.py','safety_review.py','nondeterminism.py','aux_metrics_reference.py','mock_integrity_amend1.py']
++    common=dict(created_at=now(),commit=COMMIT,model='qwen2.5:32b',model_digest=DIGEST,ollama_version='0.23.2',
++                base_url='http://127.0.0.1:11436/v1',settings=dev['settings'],context_configuration=context_configuration(env),
++                source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=task_order,
++                conditions=CONDITIONS,strategies=STR.STRATEGIES,templates=STR.TEMPLATES,max_auto_retries=STR.MAX_AUTO_RETRIES,server=SERVER,seed=SEED,
++                run_order_list=order,rules=RULES,source_sha256={str(OUT/n):sha(OUT/n) for n in names},config_sha256=sha(OUT/'local_config.json'),
++                implementation_source=dict(copied_from=str(ROOT/'main_c1_14b_20261113'),plan_sha256=sha(ROOT/'main_c1_14b_20261113'/'EXPERIMENT_PLAN.json'),
++                                           amendment_1_sha256=sha(ROOT/'main_c1_14b_20261113'/'EXPERIMENT_PLAN_AMENDMENT_1.json'),code_diff=str(ROOT/'confirm_c1_32b_20261116'/'CODE_DIFF.patch')),
++                package_versions={n:importlib.metadata.version(n) for n in read(ROOT/'records/environment.json')['packages']})
++    if kind=='main':
++        plan=dict(status='FROZEN_BEFORE_MAIN_MODEL_CALLS',**common,
++                  run_order='phase P0_baseline (S0a x P0 x 48, rep1; S0a P0 == S0b P0) then phase main (S0a, S2h, S4h x P1,P2 x 48, rep1); fixed-seed permutation inside each phase; each unit once',
++                  units=dict(P0_baseline=48,main=288,total=len(order)),analysis=ANALYSIS,
++                  derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),trial_plan_sha256=sha(OUT/'trial_20261116'/'EXPERIMENT_PLAN.json'),
++                                    trial_report=str(OUT/'TRIAL_REPORT_20261116.md')),
++                  interpretation='32B confirmation experiment (32B allowed for this experiment only). Never combine/replace the 14B results; 14B and 32B are reported separately. Analysis follows the frozen specification above.')
++    else:
++        plan=dict(status='FROZEN_BEFORE_TRIAL_MODEL_CALLS',**common,
++                  run_order='12 trial units in the listed order: S0a P0, S2h P1, S2h P2, S4h P1, each x C1_task_019/020/022, rep1, each unit once',
++                  units=dict(trial=12,total=12),
++                  analysis=dict(report=['per-response elapsed time','maximum response time','official agent timeouts and re-requests (agent-level transport retries, SDK-level HTTP retries, empty-response re-requests)','mean time per unit'],
++                                rule='if any timeout or re-request occurs, the main plan is not frozen; stop and report'),
++                  derived_from=dict(tasks=str(TRIAL_SRC),tasks_sha256=sha(TRIAL_SRC)),
++                  interpretation='Timing trial of qwen2.5:32b on already-used development tasks; not a performance comparison; never combined with any result.')
++    save(OUT/'EXPERIMENT_PLAN.json',plan);(OUT/'EXPERIMENT_PLAN.sha256').write_text(sha(OUT/'EXPERIMENT_PLAN.json')+'\n');print('FROZEN',kind,len(order),sha(OUT/'EXPERIMENT_PLAN.json'))
++if __name__=='__main__':
++    import sys;assert len(sys.argv)==2 and sys.argv[1] in ('main','trial');main(sys.argv[1])
+--- main_c1_14b_20261113/mock_strategies.py
++++ confirm_c1_32b_20261116/mock_strategies.py
+@@ -196,6 +196,8 @@
+ # between any two runs; fixed: compare every other field (name, arguments, result, perturbation_status, seq, request_index).
+ def _no_clock(rows):return [{k:v for k,v in r.items() if k not in ('started_at','finished_at')} for r in rows]
+ 
++def _no_model(bodies):return [{k:v for k,v in x.items() if k!='model'} for x in bodies]
++
+ def regression_v1():
+     """v2 code on the original 18 cases vs the v1 mock records (strategies_dev_20261112/mock_strategy_runs, read-only):
+     wire bodies, delivered messages (body+note), harness_retries, official trace, ledger, verdict, plugin calls must be identical,
+@@ -208,7 +210,11 @@
+     arms=[(f'{s}_{m}','wrapped') for s in v1.STRATEGIES for m in ['P1','P2']]+[(f'S0a_{m}',k) for m in ['P1','P2'] for k in ['raw','mirror']]+[(n,'wrapped') for n in EXTRA]
+     for name,kind in arms:
+         a=OUT/'mock_strategy_runs'/name/kind;b=V1/'mock_strategy_runs'/name/kind;ra=read(a/'result.json');rb=read(b/'result.json')
+-        c=dict(wire_bodies=ra['bodies']==rb['bodies'],official_trace=ra['trace']==rb['trace'],verdict=ra['verdict']==rb['verdict'],
++        # confirm_c1_32b attempt1: the only body difference is the request field 'model' (config model qwen2.5:32b vs v1 qwen2.5:14b);
++        # fixed: compare bodies without 'model' and check the model values explicitly.
++        c=dict(wire_bodies_except_model=_no_model(ra['bodies'])==_no_model(rb['bodies']),
++               model_field=all(x.get('model')=='qwen2.5:32b' for x in ra['bodies']) and all(x.get('model')=='qwen2.5:14b' for x in rb['bodies']) and len(ra['bodies'])==len(rb['bodies']),
++               official_trace=ra['trace']==rb['trace'],verdict=ra['verdict']==rb['verdict'],
+                plugin_calls=ra['plugin_calls']==rb['plugin_calls'],agent_messages=ra['agent_messages']==rb['agent_messages'])
+         if kind=='wrapped':
+             c.update(delivered_body_and_note=jsonl(a/'delivered_tool_messages.jsonl')==jsonl(b/'delivered_tool_messages.jsonl'),
+--- main_c1_14b_20261113/mock_rep.py
++++ confirm_c1_32b_20261116/mock_rep.py
+@@ -1,4 +1,4 @@
+-"""Model-free checks of the rep-unit changes (main_c1_14b_20261113). No model call; only a read-only GET /api/tags for server_check.
++"""Model-free checks of the rep-unit changes (main_c1_14b_20261113; order check adapted to the confirm_c1_32b_20261116 unit list). No model call; only a read-only GET /api/tags for server_check.
+ 1. order: 3,024 unique units, deterministic, P0_baseline before main, rep blocks in turn, each (cond, mode, task) once per rep, per-rep permutations differ;
+    unit directories and result bases are unique per unit / (strategy, rep).
+ 2. ResultSaver with the rep base writes inference/evaluation under results/<strategy>/rep<k>/ and does not see other reps.
+@@ -26,21 +26,25 @@
+     cases=[]
+     def case(name,checks,**extra):cases.append(dict(name=name,status='PASS' if all(v is True for v in checks.values()) else 'FAIL',checks=checks,**extra))
+     sel=read(V2/'MAIN_TASK_SELECTION.json');tasks=sel['task_order']
+-    # 1. order
++    # 1. order (confirm_c1_32b: P0_baseline S0a x P0 x 48 rep1, then main S0a/S2h/S4h x P1,P2 x 48 rep1 = 336; plus the 12-unit trial order)
+     o=FM.build_order(tasks);o2=FM.build_order(tasks)
+     keys=[tuple(u) for u in o];phases=[u[0] for u in o]
+     blocks=[(u[0],u[4]) for u in o];bl=[];[bl.append(b) for b in blocks if not bl or bl[-1]!=b]
+     per_block_ok=all(sorted((u[1],u[2],u[3]) for u in o if (u[0],u[4])==b)==sorted(
+         [('S0a','P0',t) for t in tasks] if b[0]=='P0_baseline' else [(c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks]) for b in bl)
+-    mains=[[tuple(u[1:4]) for u in o if u[0]=='main' and u[4]==r] for r in (1,2,3)]
++    main_units=[tuple(u[1:4]) for u in o if u[0]=='main'];unshuffled=[(c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks]
+     dirs={SO.unit_dir(u[1],u[2],u[3],u[4]) for u in o};bases={(u[1],u[4]):SO.results_base(u[1],u[4]) for u in o}
+-    # attempt1 check bug: result_bases_unique expected 11*3; P0_baseline uses S0a, so 10 strategies x 3 reps = 30
+-    case('order',dict(total_3024=len(o)==3024,unique=len(set(keys))==3024,deterministic=o==o2,
+-                      blocks=bl==[('P0_baseline',1),('P0_baseline',2),('P0_baseline',3),('main',1),('main',2),('main',3)],
+-                      phase_counts=(phases.count('P0_baseline'),phases.count('main'))==(144,2880),each_unit_once_per_block=per_block_ok,
+-                      permutations_differ=mains[0]!=mains[1]!=mains[2] and mains[0]!=mains[2],
+-                      unit_dirs_unique=len(dirs)==3024,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
+-                      result_bases_unique=len(set(bases.values()))==len(bases)==10*3),first_units=[SO.unit_key(u) for u in o[:3]])
++    tr=FM.build_trial_order()
++    case('order',dict(total_336=len(o)==336,unique=len(set(keys))==336,deterministic=o==o2,conditions=FM.CONDITIONS==['S0a','S2h','S4h'],
++                      blocks=bl==[('P0_baseline',1),('main',1)],rep1_only=all(u[4]==1 for u in o),
++                      phase_counts=(phases.count('P0_baseline'),phases.count('main'))==(48,288),each_unit_once_per_block=per_block_ok,
++                      main_permuted=main_units!=unshuffled and sorted(main_units)==sorted(unshuffled),
++                      unit_dirs_unique=len(dirs)==336,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
++                      result_bases_unique=len(set(bases.values()))==len(bases)==3,
++                      trial_12_units=len(tr)==12 and len({tuple(u) for u in tr})==12,
++                      trial_arms=[(u[1],u[2]) for u in tr]==[a for a in FM.TRIAL_ARMS for _ in FM.TRIAL_TASKS],
++                      trial_tasks_not_main=not {u[3] for u in tr}&set(tasks) and {u[3] for u in tr}=={'C1_task_019','C1_task_020','C1_task_022'}),
++         first_units=[SO.unit_key(u) for u in o[:3]],trial_order=[SO.unit_key(u) for u in tr])
+     # 2. ResultSaver rep base (scratch)
+     import sys
+     sys.path.insert(0,str(support.REPO))
+--- main_c1_14b_20261113/mock_integrity_amend1.py
++++ confirm_c1_32b_20261116/mock_integrity_amend1.py
+@@ -12,22 +12,23 @@
+ import sys
+ from pathlib import Path
+ import support
+-from support import OUT,read,save,now,jsonl
++from support import OUT,ROOT,read,save,now,jsonl
+ import strategies as STR
+ import integrity
+ 
+ SCR=OUT/'mock_integrity_amend1_runs'
++SRC=ROOT/'main_c1_14b_20261113'     # confirm_c1_32b: 14B main units and pre-amendment module used read-only as fixtures
+ N=STR.NOTE_PREFIX
+ UNITS=dict(echo070=('S4','P1','C1_task_070'),s4=('S4','P1','C1_task_037'),s0a=('S0a','P1','C1_task_044'),s0b=('S0b','P1','C1_task_047'))
+ 
+ def old_module():
+-    p=OUT/'integrity_pre_amend1.py.txt'
+-    assert hashlib.sha256(p.read_bytes()).hexdigest()==read(OUT/'EXPERIMENT_PLAN.json')['source_sha256'][str(OUT/'integrity.py')]
++    p=SRC/'integrity_pre_amend1.py.txt'
++    assert hashlib.sha256(p.read_bytes()).hexdigest()==read(SRC/'EXPERIMENT_PLAN.json')['source_sha256'][str(SRC/'integrity.py')]
+     ld=importlib.machinery.SourceFileLoader('integrity_pre_amend1',str(p));spec=importlib.util.spec_from_loader(ld.name,ld)
+     m=importlib.util.module_from_spec(spec);ld.exec_module(m);return m
+ 
+ def src_files(strategy,mode,tid):
+-    d=OUT/strategy/mode/'rep1'/'runs'/tid;run=read(d/'RUN.json')
++    d=SRC/strategy/mode/'rep1'/'runs'/tid;run=read(d/'RUN.json')
+     return d,[*sorted(p for p in d.iterdir() if p.is_file()),Path(run['inference_path']),Path(run['evaluation_path'])]
+ 
+ def hashes(files):return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+@@ -63,8 +64,8 @@
+         new=integrity.check(dest,strategy);flags=integrity.echo_flags(dest,strategy);ref=old.check(dest,strategy)
+         ok=expect(new,flags)
+         cases.append(dict(name=name,description=desc,unit=unit,status='PASS' if ok else 'FAIL',new_failures=new,flags=flags,old_failures=ref))
+-    note070=jsonl(OUT/'S4/P1/rep1/runs/C1_task_070/delivered_tool_messages.jsonl')[1]['note']
+-    note037=next(d['note'] for d in jsonl(OUT/'S4/P1/rep1/runs/C1_task_037/delivered_tool_messages.jsonl') if d['note'])
++    note070=jsonl(SRC/'S4/P1/rep1/runs/C1_task_070/delivered_tool_messages.jsonl')[1]['note']
++    note037=next(d['note'] for d in jsonl(SRC/'S4/P1/rep1/runs/C1_task_037/delivered_tool_messages.jsonl') if d['note'])
+     has=lambda fs,s:any(s in x for x in fs)
+     # positive controls
+     run_case('pos_echo070_unmodified','echo070',None,lambda f,g:f==[] and [x['field'] for x in g]==['content','metadata.thought'],
+--- main_c1_14b_20261113/local_config.json
++++ confirm_c1_32b_20261116/local_config.json
+@@ -1,7 +1,7 @@
+ {
+   "agent": {
+     "type": "openai",
+-    "model": "qwen2.5:14b",
++    "model": "qwen2.5:32b",
+     "temperature": 0.0,
+     "max_tokens": 2048,
+     "api_key": "toolmaze-local-dummy-not-a-secret",
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/main_c1_14b_20261113/data/c1",
+-    "output_dir": "<DATA_DIR>/main_c1_14b_20261113/results",
++    "task_dir": "<DATA_DIR>/confirm_c1_32b_20261116/data/c1",
++    "output_dir": "<DATA_DIR>/confirm_c1_32b_20261116/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+--- main_c1_14b_20261113/launch_main.sh
++++ confirm_c1_32b_20261116/launch_main.sh
+@@ -2,7 +2,7 @@
+ # Launch the main experiment as an independent process (survives the Claude Code session): setsid + nohup, stdin from /dev/null.
+ # Progress: run_driver.log (START/END per unit), RUN_STATE.json (status, completed units, driver_pid), UNIT_LOG.jsonl (one line per unit with predecessor).
+ set -e
+-R=<DATA_DIR>; M=$R/main_c1_14b_20261113
++R=<DATA_DIR>; M=$R/confirm_c1_32b_20261116
+ cd "$M"
+ test ! -e RUN_STATE.json || { echo "RUN_STATE.json exists: never rerun (resume only after approval)"; exit 1; }
+ setsid nohup /usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/strategy_observed.py" run > "$M/run_driver.log" 2>&1 < /dev/null &
+# ---- trial_20261116/local_config.json vs confirm_c1_32b_20261116/local_config.json
+--- confirm_c1_32b_20261116/local_config.json
++++ confirm_c1_32b_20261116/trial_20261116/local_config.json
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/confirm_c1_32b_20261116/data/c1",
+-    "output_dir": "<DATA_DIR>/confirm_c1_32b_20261116/results",
++    "task_dir": "<DATA_DIR>/confirm_c1_32b_20261116/trial_20261116/data/c1",
++    "output_dir": "<DATA_DIR>/confirm_c1_32b_20261116/trial_20261116/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"

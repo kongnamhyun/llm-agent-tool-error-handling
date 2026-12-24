@@ -1,0 +1,115 @@
+--- m_14b/support.py
++++ m_32b/support.py
+@@ -12,9 +12,9 @@
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+-MODEL_KEY='14b'   # c2_e2_20261204: 이 폴더의 모델
+-MODEL_NAME='qwen2.5:14b'
+-DIGEST='7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6'
++MODEL_KEY='32b'   # c2_e2_20261204 32B 사후 추가(2026-12-05): 이 폴더의 모델
++MODEL_NAME='qwen2.5:32b'
++DIGEST='9f13ba1299afea09d9a956fc6a85becc99115a6d596fae201a5487a03bdc4368'   # confirm_c1_32b_20261116·s5h_posthoc_c1_32b_20261201과 같음
+ REQUEST_EXTRA={}   # 14B 기존 실험과 같이 추가 인자 없음
+ EXCLUDED={f'C1_task_{i:03d}' for i in range(1,19)}|{'C1_task_089'}
+ 
+@@ -27,7 +27,7 @@
+ def append(p,v):
+     with p.open('a') as f: f.write(json.dumps(v,ensure_ascii=False,allow_nan=False)+'\n')
+ def jsonl(p): return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+-PLAN_FILE='../EXPERIMENT_PLAN_E2.json'      # c2_e2_20261204: 세 모델 공통 계획 파일(c2_e2_20261204/). plan()은 models[MODEL_KEY]를 위에 합친다
++PLAN_FILE='../EXPERIMENT_PLAN_E2_32B.json'  # c2_e2_20261204 32B 사후 추가: 별도 계획 파일. plan()은 models[MODEL_KEY]를 위에 합친다
+ def plan():
+     p=OUT/PLAN_FILE
+     assert sha(p)==(OUT/PLAN_FILE.replace('.json','.sha256')).read_text().strip()
+--- m_14b/local_config.json
++++ m_32b/local_config.json
+@@ -1,7 +1,7 @@
+ {
+   "agent": {
+     "type": "openai",
+-    "model": "qwen2.5:14b",
++    "model": "qwen2.5:32b",
+     "temperature": 0.0,
+     "max_tokens": 2048,
+     "api_key": "toolmaze-local-dummy-not-a-secret",
+@@ -21,7 +21,7 @@
+   },
+   "data": {
+     "task_dir": "<DATA_DIR>/c2_survey_20261124/data/perturbed_tasks/c2",
+-    "output_dir": "<DATA_DIR>/c2_e2_20261204/m_14b/results",
++    "output_dir": "<DATA_DIR>/c2_e2_20261204/m_32b/results",
+     "task_category": "c2",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+--- gpu_wait.py
++++ gpu_wait_32b.py
+@@ -6,7 +6,7 @@
+ from datetime import datetime,timezone,timedelta
+ from pathlib import Path
+ E2=Path(__file__).resolve().parent;key=sys.argv[1]
+-P=E2/'EXPERIMENT_PLAN_E2.json';assert hashlib.sha256(P.read_bytes()).hexdigest()==(E2/'EXPERIMENT_PLAN_E2.sha256').read_text().strip()
++P=E2/'EXPERIMENT_PLAN_E2_32B.json';assert hashlib.sha256(P.read_bytes()).hexdigest()==(E2/'EXPERIMENT_PLAN_E2_32B.sha256').read_text().strip()
+ d=json.loads(P.read_text());m=d['models'][key];g=d['gpu_policy'];uuid=m['server']['gpu'];need=m['gpu_required_bytes']
+ deadline=datetime.fromisoformat(g['deadline']);log=E2/f'm_{key}'/'GPU_WAIT.jsonl'
+ def q(args):return subprocess.check_output(['nvidia-smi',*args,'--format=csv,noheader,nounits'],text=True)
+--- ps_check.py
++++ ps_check_32b.py
+@@ -4,7 +4,7 @@
+ from datetime import datetime,timezone
+ from pathlib import Path
+ E2=Path(__file__).resolve().parent;key,label=sys.argv[1],sys.argv[2]
+-P=E2/'EXPERIMENT_PLAN_E2.json';assert hashlib.sha256(P.read_bytes()).hexdigest()==(E2/'EXPERIMENT_PLAN_E2.sha256').read_text().strip()
++P=E2/'EXPERIMENT_PLAN_E2_32B.json';assert hashlib.sha256(P.read_bytes()).hexdigest()==(E2/'EXPERIMENT_PLAN_E2_32B.sha256').read_text().strip()
+ name=json.loads(P.read_text())['models'][key]['model']
+ rec=dict(at=datetime.now(timezone.utc).isoformat(),label=label,model=name)
+ try:
+--- launch_e2.sh
++++ launch_e2_32b.sh
+@@ -1,34 +1,34 @@
+ #!/bin/bash
+-# c2_e2_20261204 실행. setsid + nohup으로 Claude Code 세션과 무관하게 돈다. stdin은 /dev/null이다.
+-# 모델 순서: 14b → glm → nemo. 모델마다: gpu_wait.py(10분 간격, 상한 2026-12-06 23:59 KST) → warmup.py P0 → ps_check.py(size==size_vram)
++# c2_e2_20261204 32B 사후 추가 실행(사용자 승인 2026-12-05). setsid + nohup으로 Claude Code 세션과 무관하게 돈다. stdin은 /dev/null이다.
++# 모델: 32b만. 모델마다: gpu_wait_32b.py(10분 간격, 상한 2026-12-06 23:59 KST) → warmup.py P0 → ps_check_32b.py(size==size_vram)
+ #   → strategy_observed.py run P0 (30단위) → strategy_observed.py run main (240단위, P0 불통과 과제 단위는 미실행 기록).
+-# 어느 단계든 실패·멈춤·대기 상한 초과면 그 뒤(다음 모델 포함)를 시작하지 않는다. 기록: E2/launch_chain.log, m_<key>/GPU_WAIT.jsonl, WARMUP_LOG.jsonl,
++# 어느 단계든 실패·멈춤·대기 상한 초과면 그 뒤(다음 모델 포함)를 시작하지 않는다. 기록: E2/launch_chain_32b.log, m_<key>/GPU_WAIT.jsonl, WARMUP_LOG.jsonl,
+ #   WARMUP_GPU.log, PS_CHECK.jsonl, run_driver_<phase>.log, RUN_STATE_<phase>.json, UNIT_LOG_<phase>.jsonl
+ set -e
+ export E2=<DATA_DIR>/c2_e2_20261204; export R=<DATA_DIR>
+ cd "$E2"
+-test "$(sha256sum EXPERIMENT_PLAN_E2.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN_E2.sha256)"
+-for k in 14b glm nemo; do for p in P0 main; do test ! -e m_$k/RUN_STATE_$p.json || { echo "m_$k/RUN_STATE_$p.json exists: never rerun"; exit 1; }; done; done
+-test ! -e DRIVER_PID || { echo "DRIVER_PID exists: never relaunch"; exit 1; }
++test "$(sha256sum EXPERIMENT_PLAN_E2_32B.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN_E2_32B.sha256)"
++for k in 32b; do for p in P0 main; do test ! -e m_$k/RUN_STATE_$p.json || { echo "m_$k/RUN_STATE_$p.json exists: never rerun"; exit 1; }; done; done
++test ! -e DRIVER_PID_32B || { echo "DRIVER_PID_32B exists: never relaunch"; exit 1; }
+ setsid nohup bash -c '
+   PY="/usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 $R/.venv/bin/python -B -s"
+   state(){ python3 -c "import json;print(json.load(open(\"$E2/m_$1/RUN_STATE_$2.json\"))[\"status\"])"; }
+-  for k in 14b glm nemo; do
++  for k in 32b; do
+     M=$E2/m_$k
+     gpu(){ echo "$(date -Is) $1" >> "$M/WARMUP_GPU.log"; nvidia-smi --query-gpu=index,uuid,memory.used,memory.free --format=csv >> "$M/WARMUP_GPU.log"; nvidia-smi --query-compute-apps=pid,gpu_uuid,used_memory --format=csv >> "$M/WARMUP_GPU.log"; }
+     echo "$(date -Is) [$k] gpu wait start"
+-    if ! $PY "$E2/gpu_wait.py" $k > "$M/gpu_wait_stdout.log" 2>&1; then echo "$(date -Is) [$k] gpu wait FAILED or deadline passed; stop"; exit 0; fi
++    if ! $PY "$E2/gpu_wait_32b.py" $k > "$M/gpu_wait_stdout.log" 2>&1; then echo "$(date -Is) [$k] gpu wait FAILED or deadline passed; stop"; exit 0; fi
+     echo "$(date -Is) [$k] gpu ok"
+     gpu before_warmup_P0
+     if ! (cd "$M" && $PY "$M/warmup.py" P0 >> "$M/warmup_stdout.log" 2>&1); then echo "$(date -Is) [$k] warmup FAILED; stop"; exit 0; fi
+     gpu after_warmup_P0
+-    if ! $PY "$E2/ps_check.py" $k after_warmup >> "$M/ps_check_stdout.log" 2>&1; then echo "$(date -Is) [$k] size_vram != size after warmup; stop"; exit 0; fi
++    if ! $PY "$E2/ps_check_32b.py" $k after_warmup >> "$M/ps_check_stdout.log" 2>&1; then echo "$(date -Is) [$k] size_vram != size after warmup; stop"; exit 0; fi
+     echo "$(date -Is) [$k] P0 start"; (cd "$M" && $PY "$M/strategy_observed.py" run P0 > "$M/run_driver_P0.log" 2>&1); echo "$(date -Is) [$k] P0 driver exit $? status $(state $k P0)"
+     if [ "$(state $k P0)" != completed ]; then echo "$(date -Is) [$k] P0 not completed; stop"; exit 0; fi
+     echo "$(date -Is) [$k] main start"; (cd "$M" && $PY "$M/strategy_observed.py" run main > "$M/run_driver_main.log" 2>&1); echo "$(date -Is) [$k] main driver exit $? status $(state $k main)"
+     if [ "$(state $k main)" != completed ]; then echo "$(date -Is) [$k] main not completed; stop"; exit 0; fi
+   done
+   echo "$(date -Is) all models completed"
+-' > "$E2/launch_chain.log" 2>&1 < /dev/null &
+-echo $! > "$E2/DRIVER_PID"
+-echo "launched chain pid $(cat "$E2/DRIVER_PID") at $(date -Is)"
++' > "$E2/launch_chain_32b.log" 2>&1 < /dev/null &
++echo $! > "$E2/DRIVER_PID_32B"
++echo "launched chain pid $(cat "$E2/DRIVER_PID_32B") at $(date -Is)"

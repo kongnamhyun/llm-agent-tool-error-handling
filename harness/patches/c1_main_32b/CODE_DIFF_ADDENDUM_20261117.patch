@@ -1,0 +1,343 @@
+# CODE_DIFF 추가분 (2026-11-17, 사용자 승인 1안: warm-up 1회(로드 전용)와 시간 초과 대비)
+# 기준: CODE_DIFF.patch 이후 상태(= trial_20261116 의 바이트 동일 코드). worker·드라이버·strategies·integrity·official_observed·support·prepare 는 변경 없음.
+# 변경: freeze_main.py(본실행 계획에만 execution_procedure·timeout_policy·analysis.timeout_sensitivity 추가, mock_timeout 결과 요구), launch_main.sh(warm-up 단계 추가)
+# 신규: warmup.py, timeout_flags.py, mock_timeout.py, launch_resume.sh
+# 원본 사본: freeze_main_20261116.py.txt, launch_main_20261116.sh.txt
+--- freeze_main_20261116.py.txt	2026-11-16 22:26:53.731942620 +0900
++++ freeze_main.py	2026-11-17 11:36:31.249468903 +0900
+@@ -4,7 +4,10 @@
+ phase main = 3 conditions (S0a, S2h, S4h) x {P1,P2} x 48 x rep1. Order: phase P0_baseline first, then main; inside each phase (rep block)
+ a fixed-seed random permutation (random.Random(f'{SEED}|{phase}|rep{rep}')), same rule as the 14B main plan.
+ 'trial' (run in the trial_20261116 subfolder, which holds byte-identical code): 12 units on already-used development tasks
+-C1_task_019/020/022 (strategies_v2_20261112 plan entries): S0a P0, S2h P1, S2h P2, S4h P1, each x 3 tasks, rep1, phase 'trial', fixed order."""
++C1_task_019/020/022 (strategies_v2_20261112 plan entries): S0a P0, S2h P1, S2h P2, S4h P1, each x 3 tasks, rep1, phase 'trial', fixed order.
++2026-11-17 (사용자 승인 1안, 본실행 계획에만 추가): execution_procedure.warmup = "warm-up 1회(로드 전용)" (warmup.py, launch_main.sh, launch_resume.sh),
++timeout_policy (timeout_flags.py로 단위별 기록·표시, 시간 초과로는 멈추지 않음), analysis.timeout_sensitivity (포함 주 분석 + 제외 민감도 분석).
++mock_timeout.py(MOCK_TIMEOUT_RESULTS.json)가 통과해야 본실행 계획을 고정한다."""
+ import copy
+ import importlib.metadata
+ import random
+@@ -65,7 +68,7 @@
+                 note='Model maximum is not configured runtime context; per-response /api/ps stored separately. No context parameter added to generation request.')
+ 
+ def main(kind):
+-    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json','MOCK_INTEGRITY_AMEND1_RESULTS.json']:assert read(OUT/f)['all_passed']
++    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json','MOCK_INTEGRITY_AMEND1_RESULTS.json']+(['MOCK_TIMEOUT_RESULTS.json'] if kind=='main' else []):assert read(OUT/f)['all_passed']
+     assert not (OUT/'EXPERIMENT_PLAN.json').exists();install_guard(None)
+     assert (OUT.name=='trial_20261116')==(kind=='trial'),'trial plan only in the trial subfolder, main plan only in the main folder'
+     env=read(OUT/'ENVIRONMENT_CHECK.json');assert env['matches'] and env['expected_digest']==DIGEST and env['server_pid']==SERVER['pid']
+@@ -86,7 +89,8 @@
+     assert len({tuple(u) for u in order})==len(order) and len(order)==(48+288 if kind=='main' else 12)
+     import strategies as STR
+     names=['support.py','prepare.py','env_check.py','official_observed.py','strategies.py','strategy_observed.py','integrity.py','mock_strategies.py','mock_rep.py',
+-           'freeze_main.py','holdout_functions.py','safety_review.py','nondeterminism.py','aux_metrics_reference.py','mock_integrity_amend1.py']
++           'freeze_main.py','holdout_functions.py','safety_review.py','nondeterminism.py','aux_metrics_reference.py','mock_integrity_amend1.py']+(
++           ['warmup.py','timeout_flags.py','mock_timeout.py','launch_main.sh','launch_resume.sh'] if kind=='main' else [])
+     common=dict(created_at=now(),commit=COMMIT,model='qwen2.5:32b',model_digest=DIGEST,ollama_version='0.23.2',
+                 base_url='http://127.0.0.1:11436/v1',settings=dev['settings'],context_configuration=context_configuration(env),
+                 source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=task_order,
+@@ -96,9 +100,38 @@
+                                            amendment_1_sha256=sha(ROOT/'main_c1_14b_20261113'/'EXPERIMENT_PLAN_AMENDMENT_1.json'),code_diff=str(ROOT/'confirm_c1_32b_20261116'/'CODE_DIFF.patch')),
+                 package_versions={n:importlib.metadata.version(n) for n in read(ROOT/'records/environment.json')['packages']})
+     if kind=='main':
++        tr=read(OUT/'TRIAL_REPORT_20261116.json');ctx=tr['runtime_context_length'];assert ctx==[32768],ctx
++        mt=read(OUT/'MOCK_TIMEOUT_RESULTS.json')
+         plan=dict(status='FROZEN_BEFORE_MAIN_MODEL_CALLS',**common,
++                  execution_procedure=dict(warmup=dict(
++                      label='warm-up 1회(로드 전용)',
++                      when='본실행 시작 직전 1회(launch_main.sh), 그리고 매 resume 직전 1회(launch_resume.sh). 이번 32B 실험에 한해 허용(사용자 승인 2026-11-17).',
++                      request='POST http://127.0.0.1:11436/api/generate',request_body={'model':'qwen2.5:32b'},
++                      request_note='prompt·options·keep_alive 없음: 모델 로드만 하고 생성하지 않는다. 서버 설정(KEEP_ALIVE 120s 등)은 바꾸지 않는다.',
++                      request_timeout_sec=600,
++                      checks=['서버 확인(PID <PID>, CUDA_VISIBLE_DEVICES <GPU_UUID>, qwen2.5:32b digest)','응답 done=true, done_reason=load, 빈 response',
++                              '/api/ps에 qwen2.5:32b가 동결 digest로 로드됨','/api/ps context_length == expected_runtime_context_length'],
++                      expected_runtime_context_length=32768,expected_runtime_context_source='TRIAL_REPORT_20261116.json runtime_context_length (시험 12단위 /api/ps 관측값)',
++                      on_failure='드라이버를 시작하지 않고 보고한다',
++                      records=['WARMUP_LOG.jsonl (warmup.py, 덧붙이기만)','WARMUP_GPU.log (실행 스크립트, warm-up 전후 GPU 메모리)'],
++                      reason='시험 실행에서 32B 콜드 로드 중 첫 요청이 공식 Agent 요청 시간 제한 45초를 넘어 SDK가 1회 재요청함(TRIAL_REPORT_20261116.md)',
++                      not_counted='warm-up 요청은 단위가 아니며 결과·분석에 들어가지 않는다'),
++                    launch_command='bash '+str(OUT/'launch_main.sh'),resume_command='bash '+str(OUT/'launch_resume.sh')+' <N>  (사용자 승인 후에만)'),
++                  timeout_policy=dict(
++                      per_unit_record='timeout_flags.py가 각 단위의 원시 기록(requests/responses/wire_requests/wire_responses.jsonl, stdout.log)에서 계산해 TIMEOUT_FLAGS.json에 기록한다: '
++                                      'sdk_http_retries(SDK 재요청 수), wire_without_response(응답 없는 요청 = 시간 초과·연결 실패 수), sdk_call_errors, sdk_timeout_errors, agent_transport_retries, empty_rerequests(보고만)',
++                      flag='sdk_http_retries, wire_without_response, sdk_call_errors, agent_transport_retries 중 하나라도 > 0 이면 flagged=True',
++                      continue_on_timeout='SDK 재요청으로 회복된 시간 초과는 실행을 멈추지 않는다(드라이버 코드 변경 없음: 회복된 단위는 기존 규칙대로 무결성 검사를 거쳐 OK로 기록되고 다음 단위로 진행). mock_timeout.py로 확인',
++                      still_stop='무결성 실패와 환경 장애는 기존 규칙대로 정지한다. 한 요청의 SDK 3회 시도(45초 x 3)가 모두 실패하면 공식 Agent는 "Request timed out."을 재시도 대상으로 보지 않아 '
++                                 '"Error during execution"으로 과제를 끝내며, 이는 기존 규칙상 전송 오류(common_environment_fault, worker exit 2) = 환경 장애로 정지한다(코드 변경 없음, mock_timeout.py exhausted 사례로 확인)',
++                      during_run='진행 중 확인 때마다 timeout_flags.py를 실행해 표시 단위를 보고한다',
++                      mock=dict(file='MOCK_TIMEOUT_RESULTS.json',sha256=sha(OUT/'MOCK_TIMEOUT_RESULTS.json'),all_passed=mt['all_passed'],cases=[c['name'] for c in mt['cases']])),
+                   run_order='phase P0_baseline (S0a x P0 x 48, rep1; S0a P0 == S0b P0) then phase main (S0a, S2h, S4h x P1,P2 x 48, rep1); fixed-seed permutation inside each phase; each unit once',
+-                  units=dict(P0_baseline=48,main=288,total=len(order)),analysis=ANALYSIS,
++                  units=dict(P0_baseline=48,main=288,total=len(order)),analysis=dict(**ANALYSIS,timeout_sensitivity=dict(
++                      primary='모든 유효 단위 포함(표시된 단위 포함)이 주 분석이다',
++                      sensitivity='표시된(flagged) 단위를 제외한 민감도 분석을 함께 보고한다: 비교마다 그 과제의 P0_baseline 단위, 비교하는 두 조건의 P1·P2 단위 중 하나라도 표시되면 그 과제를 제외하고 '
++                                  '같은 검정(exact McNemar + Holm, 과제 부트스트랩 95% CI)을 다시 계산한다. 조건별 비율·보조 지표는 표시된 단위를 뺀 값을 함께 낸다. 표시된 단위가 0개면 두 분석은 같다고 적는다',
++                      report='표시된 단위 목록과 건수(조건·모드별)를 결과 보고서에 싣는다')),
+                   derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),trial_plan_sha256=sha(OUT/'trial_20261116'/'EXPERIMENT_PLAN.json'),
+                                     trial_report=str(OUT/'TRIAL_REPORT_20261116.md')),
+                   interpretation='32B confirmation experiment (32B allowed for this experiment only). Never combine/replace the 14B results; 14B and 32B are reported separately. Analysis follows the frozen specification above.')
+--- launch_main_20261116.sh.txt	2026-11-16 22:26:01.972940065 +0900
++++ launch_main.sh	2026-11-17 11:35:58.868253734 +0900
+@@ -1,10 +1,16 @@
+ #!/bin/bash
+-# Launch the main experiment as an independent process (survives the Claude Code session): setsid + nohup, stdin from /dev/null.
+-# Progress: run_driver.log (START/END per unit), RUN_STATE.json (status, completed units, driver_pid), UNIT_LOG.jsonl (one line per unit with predecessor).
++# 본실행 시작 (2026-11-17 개정: 사용자 승인 1안). setsid + nohup, stdin /dev/null — Claude Code 세션과 무관하게 계속 실행.
++# 순서: 계획 확인 → GPU 메모리 기록 → warm-up 1회(로드 전용, warmup.py launch; /api/ps 로드 확인) → GPU 메모리 기록 → 곧바로 드라이버 시작.
++# warm-up이 실패하면 드라이버를 시작하지 않는다. 진행 기록: run_driver.log, RUN_STATE.json, UNIT_LOG.jsonl, WARMUP_LOG.jsonl, WARMUP_GPU.log.
+ set -e
+ R=<DATA_DIR>; M=$R/confirm_c1_32b_20261116
++GPU=<GPU_UUID>
+ cd "$M"
+-test ! -e RUN_STATE.json || { echo "RUN_STATE.json exists: never rerun (resume only after approval)"; exit 1; }
++test ! -e RUN_STATE.json || { echo "RUN_STATE.json exists: never rerun (resume only after approval, launch_resume.sh)"; exit 1; }
++test -s EXPERIMENT_PLAN.json && test "$(sha256sum EXPERIMENT_PLAN.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN.sha256)"
++echo "$(date -Is) launch before_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> WARMUP_GPU.log
++/usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/warmup.py" launch || { echo "warm-up failed: driver not started"; exit 1; }
++echo "$(date -Is) launch after_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> WARMUP_GPU.log
+ setsid nohup /usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/strategy_observed.py" run > "$M/run_driver.log" 2>&1 < /dev/null &
+ echo $! > "$M/DRIVER_PID"
+ echo "launched pid $(cat "$M/DRIVER_PID") at $(date -Is)"
+--- /dev/null	2026-11-13 14:45:45.488913291 +0900
++++ warmup.py	2026-11-17 11:34:33.677057234 +0900
+@@ -0,0 +1,44 @@
++"""warm-up 1회(로드 전용) (2026-11-17, 사용자 승인 1안의 1항; 이번 32B 실험에 한해 허용).
++본실행 시작 직전과 resume 직전에 한 번씩 실행한다:
++  1) 서버 확인(동결된 PID·GPU·qwen2.5:32b digest; strategy_observed.server_check와 같은 함수). GPU 메모리는 실행 스크립트가 이 전후로 WARMUP_GPU.log에 기록한다
++     (이 스크립트는 install_guard로 자식 프로세스를 막으므로 nvidia-smi를 직접 부르지 않는다)
++  2) POST 127.0.0.1:11436/api/generate {"model":"qwen2.5:32b"} — prompt 없음, options·keep_alive 없음(서버 기본값 그대로) → 모델 로드만, 생성 없음
++     응답이 done=true, done_reason='load', 빈 response인지 확인
++  3) GET /api/ps 로 qwen2.5:32b가 동결 digest로 로드되었는지, 런타임 컨텍스트 길이가 계획값과 같은지 확인
++결과는 WARMUP_LOG.jsonl에 한 줄씩 덧붙인다(기존 줄은 바꾸지 않음). 하나라도 실패하면 exit 1 → 실행 스크립트가 본실행을 시작하지 않는다.
++사용: python warmup.py launch|resume"""
++import json
++import sys
++import time
++import urllib.request
++from support import OUT,DIGEST,read,append,now,sha,install_guard
++
++def main(purpose):
++    install_guard(11436)
++    import strategy_observed as SO
++    plan=read(OUT/'EXPERIMENT_PLAN.json');w=plan['execution_procedure']['warmup'];srv=plan['server']
++    rec=dict(purpose=purpose,at=now(),plan_sha256=sha(OUT/'EXPERIMENT_PLAN.json'))
++    op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
++    ok=False
++    try:
++        err=SO.server_check(srv);rec['server_check']=err or 'ok';assert err is None,err
++        with op.open('http://127.0.0.1:11436/api/ps',timeout=15) as f:rec['ps_before']=[(m.get('name'),m.get('digest'),m.get('context_length')) for m in json.load(f).get('models',[])]
++        body=json.dumps(w['request_body']).encode();assert json.loads(body)=={'model':'qwen2.5:32b'}
++        req=urllib.request.Request('http://127.0.0.1:11436/api/generate',data=body,headers={'Content-Type':'application/json'})
++        t0=time.perf_counter()
++        with op.open(req,timeout=w['request_timeout_sec']) as f:resp=json.load(f)
++        rec['load_seconds']=round(time.perf_counter()-t0,2);rec['generate_response']=resp
++        assert resp.get('done') is True and resp.get('done_reason')=='load' and not resp.get('response'),'not a load-only response'
++        with op.open('http://127.0.0.1:11436/api/ps',timeout=15) as f:ps=json.load(f).get('models',[])
++        m=next((x for x in ps if x.get('name')=='qwen2.5:32b'),None);rec['ps_after']=m
++        assert m is not None,'qwen2.5:32b not loaded'
++        assert m.get('digest')==DIGEST,'loaded digest differs'
++        assert m.get('context_length')==w['expected_runtime_context_length'],f"runtime context {m.get('context_length')} != {w['expected_runtime_context_length']}"
++        ok=True
++    except Exception as e:rec['error']=type(e).__name__+': '+str(e)
++    rec.update(ok=ok,finished_at=now());append(OUT/'WARMUP_LOG.jsonl',rec)
++    print(json.dumps({k:v for k,v in rec.items() if k!='generate_response'},ensure_ascii=False))
++    return 0 if ok else 1
++
++if __name__=='__main__':
++    assert len(sys.argv)==2 and sys.argv[1] in ('launch','resume');sys.exit(main(sys.argv[1]))
+--- /dev/null	2026-11-13 14:45:45.488913291 +0900
++++ timeout_flags.py	2026-11-17 11:34:13.240290526 +0900
+@@ -0,0 +1,47 @@
++"""단위별 시간 초과·SDK 재요청 기록과 표시 (2026-11-17, 사용자 승인 1안의 2항). 읽기 전용: 모델 호출·네트워크 없음.
++각 단위 디렉터리의 원시 기록(requests/responses/wire_requests/wire_responses.jsonl, stdout.log)만으로 계산한다. 드라이버·worker 코드는 바꾸지 않았다.
++  sdk_calls              : 공식 Agent의 chat.completions.create 호출 수 (requests.jsonl)
++  sdk_http_retries       : wire 요청 수 - SDK 호출 수 (openai SDK 내부 재요청, 최대 2회/호출)
++  wire_without_response  : HTTP 응답이 기록되지 않은 wire 요청 수 (요청 시간 초과 45초 또는 연결 실패)
++  sdk_call_errors        : SDK 재시도까지 모두 실패해 예외가 난 호출 (responses.jsonl 'error')
++  sdk_timeout_errors     : 그중 'timed out' 문구가 있는 것
++  agent_transport_retries: 공식 Agent의 '⚠️ Network/Server error ... Retrying' 출력 수
++  empty_rerequests       : 공식 Agent의 빈 응답 재요청 출력 수 (모델 출력 현상이므로 표시 기준에는 넣지 않고 보고만 한다)
++  flagged                : sdk_http_retries, wire_without_response, sdk_call_errors, agent_transport_retries 중 하나라도 0보다 크면 True
++사용: python timeout_flags.py  -> TIMEOUT_FLAGS.json (원시 기록에서 언제든 같은 값으로 다시 만들 수 있는 파생 색인)."""
++import json
++from support import OUT,read,save,now,jsonl,install_guard
++
++FLAG_FIELDS=('sdk_http_retries','wire_without_response','sdk_call_errors','agent_transport_retries')
++
++def unit_flags(d):
++    reqs=jsonl(d/'requests.jsonl') if (d/'requests.jsonl').exists() else []
++    resp=jsonl(d/'responses.jsonl') if (d/'responses.jsonl').exists() else []
++    wreq=jsonl(d/'wire_requests.jsonl') if (d/'wire_requests.jsonl').exists() else []
++    wres=jsonl(d/'wire_responses.jsonl') if (d/'wire_responses.jsonl').exists() else []
++    log=(d/'stdout.log').read_text(errors='replace') if (d/'stdout.log').exists() else ''
++    errs=[r['error'] for r in resp if 'error' in r]
++    out=dict(sdk_calls=len(reqs),wire_requests=len(wreq),sdk_http_retries=len(wreq)-len(reqs),
++             wire_without_response=len({w['wire_index'] for w in wreq}-{w['wire_index'] for w in wres}),
++             sdk_call_errors=len(errs),sdk_timeout_errors=sum('timed out' in e.lower() for e in errs),error_texts=errs,
++             agent_transport_retries=log.count('Network/Server error'),empty_rerequests=log.count('Model returned an empty response'))
++    out['flagged']=any(out[k]>0 for k in FLAG_FIELDS)
++    return out
++
++def main():
++    install_guard(None)
++    import strategy_observed as SO
++    plan=read(OUT/'EXPERIMENT_PLAN.json');log={r['unit']:r for r in jsonl(OUT/'UNIT_LOG.jsonl')} if (OUT/'UNIT_LOG.jsonl').exists() else {}
++    units=[]
++    for u in plan['run_order_list']:
++        phase,s,m,t,rep=u;d=SO.unit_dir(s,m,t,rep);key=SO.unit_key(u)
++        if not (d/'RUN.json').exists():continue
++        units.append(dict(unit=key,phase=phase,strategy=s,mode=m,task_id=t,rep=rep,outcome=log.get(key,{}).get('outcome'),
++                          stop_reason=read(d/'RUN.json').get('stop_reason'),**unit_flags(d)))
++    tot={k:sum(x[k] for x in units) for k in FLAG_FIELDS+('sdk_timeout_errors','empty_rerequests')}
++    save(OUT/'TIMEOUT_FLAGS.json',dict(generated_at=now(),read_only=True,plan_sha256=(OUT/'EXPERIMENT_PLAN.sha256').read_text().strip(),
++         definition=__doc__,units_started=len(units),units_flagged=sum(x['flagged'] for x in units),
++         flagged_units=[x['unit'] for x in units if x['flagged']],totals=tot,units=units))
++    print(json.dumps(dict(units_started=len(units),units_flagged=sum(x['flagged'] for x in units),totals=tot),ensure_ascii=False))
++
++if __name__=='__main__':main()
+--- /dev/null	2026-11-13 14:45:45.488913291 +0900
++++ mock_timeout.py	2026-11-17 11:35:06.238278895 +0900
+@@ -0,0 +1,122 @@
++"""모델 없이 시간 초과 처리 확인 (2026-11-17, 사용자 승인 1안의 2항). 가짜 HTTP(httpx2.MockTransport) + 가짜 plugin, 각 arm은 별도 프로세스.
++지정한 wire 시도에서 httpx2.ReadTimeout을 일으켜 실제 45초 시간 초과와 같은 경로(openai SDK 내부 재요청, 최대 2회)를 만든다.
++각 arm은 worker와 같은 사후 처리(build_ledger_v2, JudgeSystem, RUN.json)를 거친 뒤 integrity.check와 timeout_flags.unit_flags로 확인한다.
++확인 내용:
++  recovered_*  : SDK 재요청으로 회복된 시간 초과(1회·2회) → 무결성 실패 없음, 같은 fixture의 시간 초과 없는 arm과 trace·plugin 호출·모델이 받은 요청 본문이 같음,
++                 timeout_flags가 재요청·응답 없는 wire 수를 정확히 세고 flagged=True, 시간 초과 없는 arm은 flagged=False
++  exhausted    : 한 SDK 호출의 3회 시도가 모두 시간 초과 → 공식 Agent는 'Request timed out.'을 재시도 대상으로 보지 않아 'Error during execution'으로 과제를 끝냄
++                 → worker 규칙상 마지막 응답 오류 = common_environment_fault(정지 대상, 기존 규칙 그대로)임을 확인
++드라이버·worker·strategies 코드는 바꾸지 않는다. 결과: MOCK_TIMEOUT_RESULTS.json, mock_timeout_runs/."""
++import copy
++import json
++import subprocess
++import sys
++from support import OUT,ROOT,REPO,read,save,install_guard,now,jsonl
++
++TASKS={'P1':ROOT/'p1_pilot_14b_official_20261111/data/c1/C1_task_019_P1.json','P2':ROOT/'p2_baseline_14b_official_20261111/data/c1/C1_task_019_P2.json'}
++VICTIM='generate_payment_invoice'
++VARGS={'payment_amount':798.0,'payment_gateway':'stripe','user_id':'user_001','email':'user@example.com','items':[{'product_id':'p_sony_xm5_blk','quantity':2}]}
++def call(i,name,args):return dict(id=f'call_m_{i}',type='function',function=dict(name=name,arguments=json.dumps(args)))
++SEQ=[[call(1,VICTIM,VARGS)],[call(2,VICTIM,VARGS)],'Task done.']      # same fixture as mock_strategies MAIN_SEQ
++# name: (strategy, mode, wire attempts that time out)
++CASES={'S0a_P1_none':('S0a','P1',[]),'S0a_P1_recovered1':('S0a','P1',[1]),
++       'S0a_P2_none':('S0a','P2',[]),'S0a_P2_recovered2':('S0a','P2',[2,3]),
++       'S2h_P2_none':('S2h','P2',[]),'S2h_P2_recovered1':('S2h','P2',[2]),
++       'S4h_P1_none':('S4h','P1',[]),'S4h_P1_recovered2':('S4h','P1',[1,2]),
++       'S0a_P1_exhausted':('S0a','P1',[1,2,3])}
++
++def arm(name):
++    strategy,mode,tos=CASES[name];dest=OUT/'mock_timeout_runs'/name;dest.mkdir(parents=True,exist_ok=True)
++    install_guard(None)
++    import httpx2,openai
++    bodies=[];plugin_calls=[];attempt={'n':0}
++    def handler(request):
++        attempt['n']+=1
++        if attempt['n'] in tos:raise httpx2.ReadTimeout('mock read timeout',request=request)
++        body=json.loads(request.content);bodies.append(body);item=SEQ[len(bodies)-1]
++        msg=dict(role='assistant',content='' if isinstance(item,list) else item)
++        if isinstance(item,list):msg['tool_calls']=item
++        return httpx2.Response(200,json=dict(id=f'fake-{len(bodies)}',object='chat.completion',created=0,model='qwen2.5:32b',
++            choices=[dict(index=0,finish_reason='tool_calls' if isinstance(item,list) else 'stop',message=msg)],usage=dict(prompt_tokens=11,completion_tokens=3,total_tokens=14)))
++    Orig=openai.OpenAI
++    class FixtureClient(Orig):
++        def __init__(self,*a,**k):k['http_client']=httpx2.Client(transport=httpx2.MockTransport(handler));super().__init__(*a,**k)
++    openai.OpenAI=FixtureClient
++    sys.path.insert(0,str(REPO))
++    sink=lambda kind_,value:(dest/(kind_+'.jsonl')).open('a').write(json.dumps(value,ensure_ascii=False)+'\n')
++    from official_observed import install_observer,install_execution_observer
++    st=install_observer(sink,None);install_execution_observer(sink,st)
++    from evaluation.core.sandbox import ExecutionEngine
++    from types import SimpleNamespace
++    orig_init=ExecutionEngine.__init__
++    def fixture_init(self,*a,**k):
++        orig_init(self,*a,**k)
++        def mk(tool):
++            def fake(args,context):plugin_calls.append(dict(tool=tool,args=copy.deepcopy(args)));return {'fake_only':True,'tool':tool}
++            return SimpleNamespace(execute=fake)
++        self.tool_executor.plugins={t:mk(t) for t in self.tool_executor.plugins}
++    ExecutionEngine.__init__=fixture_init
++    from evaluation.utils import ResultSaver
++    from evaluation.core import JudgeSystem
++    import strategy_observed as SO
++    task=read(TASKS[mode]);tid=task['task_id'];cfg=copy.deepcopy(read(OUT/'local_config.json'));cfg['data']['output_dir']=str(dest/'results')
++    saver=ResultSaver(base_dir=str(dest/'results'),model='qwen2.5:32b',agent_type='fc',task_category='c1')
++    if strategy=='S0a':
++        from evaluation.scripts.run_eval import evaluate_single_task
++        res=evaluate_single_task(copy.deepcopy(task),cfg,cfg['data']['tools_dir'],None,saver);trace=res['inference_data']
++    else:
++        import strategies as STR
++        trace=STR.run_strategy(copy.deepcopy(task),cfg,strategy,saver,sink)['inference_data']
++    verdict=JudgeSystem(llm_client=None,template_dir=cfg['data']['template_dir']).judge(task,trace)
++    evaluation=saver.save_evaluation(tid,mode,verdict)
++    ledger=SO.build_ledger_v2(dest);save(dest/'CALL_LEDGER.json',ledger)
++    resp=jsonl(dest/'responses.jsonl');fault=bool(resp and 'error' in resp[-1])
++    finals=[m.get('content') for m in trace['messages'] if m.get('type')=='final_answer']
++    run=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,status='finished',official_pass=verdict['pass'],common_environment_fault=fault,
++             stop_reason='TRANSPORT_ERROR' if finals and str(finals[-1]).startswith('Error during execution') else 'FINAL_ANSWER' if finals else 'MAX_ROUNDS',
++             inference_path=str(saver.inferences_dir/f'{tid}_{mode}_inference.json'),evaluation_path=str(evaluation))
++    save(dest/'RUN.json',run)
++    save(dest/'result.json',dict(name=name,bodies=bodies,plugin_calls=plugin_calls,trace=trace,final=finals[-1] if finals else None,wire_attempts=attempt['n']))
++
++def spawn(name):
++    r=subprocess.run([str(ROOT/'.venv/bin/python'),'-B','-s',str(OUT/'mock_timeout.py'),'arm',name],cwd=OUT,
++                     env={'PATH':'/usr/bin:/bin','PYTHONHASHSEED':'0'},capture_output=True,text=True)
++    d=OUT/'mock_timeout_runs'/name;d.mkdir(parents=True,exist_ok=True);(d/'stdout.log').write_text(r.stdout+r.stderr)
++    return r.returncode
++
++def main():
++    assert not (OUT/'mock_timeout_runs').exists(),'mock_timeout_runs exists: keep earlier records'
++    import integrity
++    from timeout_flags import unit_flags
++    rc={n:spawn(n) for n in CASES};install_guard(None)
++    def res(n):return read(OUT/'mock_timeout_runs'/n/'result.json')
++    def strip(trace):return json.loads(json.dumps(trace).replace('"qwen2.5:32b"','"M"'))
++    cases=[]
++    for n,(s,m,tos) in CASES.items():
++        d=OUT/'mock_timeout_runs'/n;c=dict(arm_exit_0=rc[n]==0)
++        if rc[n]:cases.append(dict(name=n,status='FAIL',checks=c));continue
++        r=res(n);fl=unit_flags(d);run=read(d/'RUN.json')
++        if n.endswith('_exhausted'):
++            c['final_is_error_during_execution']=str(r['final']).startswith('Error during execution') and 'timed out' in str(r['final']).lower()
++            c['sdk_three_attempts']=fl['wire_requests']==3 and fl['sdk_calls']==1 and fl['sdk_http_retries']==2 and fl['wire_without_response']==3
++            c['agent_did_not_retry']=fl['agent_transport_retries']==0
++            c['worker_rule_environment_fault']=run['common_environment_fault'] is True and run['stop_reason']=='TRANSPORT_ERROR'
++            c['flagged']=fl['flagged'] is True
++        else:
++            base=res(n.rsplit('_',1)[0]+'_none')
++            fails=integrity.check(d,s);c['integrity_no_failures']=fails==[]
++            c['not_environment_fault']=run['common_environment_fault'] is False and run['stop_reason']=='FINAL_ANSWER'
++            c['flags_counts']=(fl['sdk_http_retries'],fl['wire_without_response'],fl['sdk_call_errors'],fl['agent_transport_retries'])==(len(tos),len(tos),0,0)
++            c['flagged']=fl['flagged']==bool(tos)
++            if tos:
++                c['same_trace_as_no_timeout']=strip(r['trace'])==strip(base['trace'])
++                c['same_plugin_calls_as_no_timeout']=r['plugin_calls']==base['plugin_calls']
++                c['same_model_request_bodies_as_no_timeout']=r['bodies']==base['bodies']
++            c['_fails']=fails
++        cases.append(dict(name=n,strategy=s,mode=m,timeout_attempts=tos,status='PASS' if all(v is True for k,v in c.items() if not k.startswith('_')) else 'FAIL',checks=c,flags=fl))
++    out=dict(all_passed=all(x['status']=='PASS' for x in cases),cases=cases,checked_at=now(),model_calls=0,network=False)
++    save(OUT/'MOCK_TIMEOUT_RESULTS.json',out);print(json.dumps({x['name']:x['status'] for x in cases},indent=1),'all_passed',out['all_passed'])
++
++if __name__=='__main__':
++    if len(sys.argv)>1 and sys.argv[1]=='arm':arm(sys.argv[2])
++    else:main()
+--- /dev/null	2026-11-13 14:45:45.488913291 +0900
++++ launch_resume.sh	2026-11-17 11:35:58.872253884 +0900
+@@ -0,0 +1,18 @@
++#!/bin/bash
++# resume (사용자 승인 후에만). 사용: bash launch_resume.sh <N>  (N = resume 번호, 1부터)
++# 순서: 계획 확인 → GPU 메모리 기록 → warm-up 1회(로드 전용, warmup.py resume; /api/ps 로드 확인) → GPU 메모리 기록 → 곧바로 strategy_observed.py resume.
++# 시작된 단위는 다시 돌리지 않는다(드라이버가 FAILED_INTERRUPTED로 기록). 기존 run_driver*.log와 DRIVER_PID*는 덮어쓰지 않는다.
++set -e
++R=<DATA_DIR>; M=$R/confirm_c1_32b_20261116
++GPU=<GPU_UUID>
++N="$1"; [[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "usage: launch_resume.sh <N>"; exit 1; }
++cd "$M"
++test -e RUN_STATE.json || { echo "no RUN_STATE.json: nothing to resume"; exit 1; }
++test ! -e "run_driver_resume$N.log" && test ! -e "DRIVER_PID_resume$N" || { echo "resume $N records exist"; exit 1; }
++test "$(sha256sum EXPERIMENT_PLAN.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN.sha256)"
++echo "$(date -Is) resume$N before_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> WARMUP_GPU.log
++/usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/warmup.py" resume || { echo "warm-up failed: driver not started"; exit 1; }
++echo "$(date -Is) resume$N after_warmup $(nvidia-smi --id=$GPU --query-gpu=memory.used,memory.free,memory.total --format=csv,noheader)" >> WARMUP_GPU.log
++setsid nohup /usr/bin/env -i PATH=/usr/bin:/bin PYTHONHASHSEED=0 "$R/.venv/bin/python" -B -s "$M/strategy_observed.py" resume > "$M/run_driver_resume$N.log" 2>&1 < /dev/null &
++echo $! > "$M/DRIVER_PID_resume$N"
++echo "resumed pid $(cat "$M/DRIVER_PID_resume$N") at $(date -Is)"

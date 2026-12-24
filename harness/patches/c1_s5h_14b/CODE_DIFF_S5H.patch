@@ -1,0 +1,404 @@
+# CODE_DIFF_S5H: strongrule_c1_14b_20261123 대 main_c1_14b_20261113(amendment 1 반영 상태)
+# 바이트 동일: prepare.py env_check.py official_observed.py holdout_functions.py safety_review.py nondeterminism.py aux_metrics_reference.py mock_official.py mock_p1.py mock_p2.py
+# 변경:
+#   strategies.py  S5h 추가. 런타임 동작 차이는 receive_tool_result의 종료 블록과 step 재정의뿐이다.
+#                  S5h는 base='S2'라서 프롬프트·오류 판정·재시도·노트가 S2h와 같다.
+#   integrity.py   s5h_checks 추가. 기존 검사(note_audit (i)(ii)(iii) 포함)는 그대로다.
+#   strategy_observed.py  계획 파일 이름, worker의 harness 필드, phase별 run/resume, mock 목록.
+#   support.py     PLAN_FILE.
+#   local_config.json  task_dir/output_dir 경로.
+#   mock_strategies.py  기존 10조건 회귀만 수행(S5h 제외).
+#   mock_rep.py    S5h 계획 순서와 phase 실행 검사.
+# 신규: freeze_s5h.py mock_s5h.py trial_gate.py launch_s5h.sh evaluation_prompt_check.py
+#       timeout_flags.py(confirm_c1_32b_20261116에서 복사해 계획 파일 이름만 바꿈), mock_integrity_amend1.py(confirm_c1_32b_20261116 사본, 14B 픽스처 읽기 전용)
+# ToolMaze 원본, 채점 기준, 템플릿 문구, 재시도 횟수, 생성 설정은 바꾸지 않았다.
+--- ../main_c1_14b_20261113/strategies.py	2026-11-13 18:09:03.901999434 +0900
++++ strategies.py	2026-11-23 20:41:38.305627677 +0900
+@@ -8,6 +8,10 @@
+ S3   history         : no auto retry; on an error result, append the per-tool call history of this task (count, success / error text).
+ S4   history+options : S3 + fixed neutral options "(1) retry the same call; (2) stop the task and report the reason".
+ S1..S4 use the same official P0 system prompt as S0b.
++S5h (added in strongrule_c1_14b_20261123, user instruction 2026-11-23 and answer 'S2h와 같은 노트 유지'): identical to S2h in every step
++                       (system prompt, error test is_error, 1 automatic retry, retry logged as its own tool_call, delivered result and S2 note).
++                       Only difference: when the automatic retry also returns an error, the model is not called again; the harness ends the
++                       episode with the fixed final answer T_S5_STOP (StrategyAgent.step returns it without a model call).
+ S1h..S4h (added in strategies_v2_20261112, DESIGN_CHANGE_20261112.md): identical behaviour, templates, retry counts and rules as S1..S4
+                        (base(S1h)=='S1'); the only difference is the system prompt: the official perturbation prompt, exactly as S0a
+                        (force_p0_prompt stays False).
+@@ -18,8 +22,8 @@
+ import copy
+ import json
+ 
+-STRATEGIES=['S0a','S0b','S1','S2','S3','S4','S1h','S2h','S3h','S4h']
+-def base(strategy):return strategy[:-1] if strategy.endswith('h') else strategy    # S1h->S1 ... (behaviour)
++STRATEGIES=['S0a','S0b','S1','S2','S3','S4','S1h','S2h','S3h','S4h','S5h']
++def base(strategy):return 'S2' if strategy=='S5h' else strategy[:-1] if strategy.endswith('h') else strategy    # S1h->S1 ... (behaviour); S5h behaves as S2 until the stop
+ def official_prompt(strategy):return strategy=='S0a' or strategy.endswith('h')     # P1/P2 system prompt = official perturbation prompt
+ MAX_AUTO_RETRIES={'S1':3,'S2':1}
+ NOTE_PREFIX='[HARNESS NOTE]'
+@@ -33,6 +37,8 @@
+ T_S3_OK='- call {i}: success'
+ T_S3_ERR='- call {i}: error: {text}'
+ T_S4_OPTIONS='Possible next actions: (1) retry the same call; (2) stop the task and report the reason.'
++T_S5_STOP=('I could not complete the task. The tool "{tool_name}" failed twice in a row with the error: {error}. '
++           'The remaining steps depend on this result, so I stopped here.')
+ TEMPLATES=dict(S1=T_S1,S1_line=T_S1_LINE,S2=T_S2,S2_failed=T_S2_FAILED,S3=T_S3,S3_ok=T_S3_OK,S3_err=T_S3_ERR,S4_options=T_S4_OPTIONS)
+ 
+ def is_error(r):return isinstance(r,dict) and 'error' in r
+@@ -60,6 +66,7 @@
+             if not official_prompt(strategy):self.force_p0_prompt=True     # official attribute; prompt text itself untouched
+             self.pending_retries=None                         # set by StrategyEngine for the call being delivered
+             self.tool_history={}                              # tool name -> results of model-issued calls (S3/S4)
++            self.harness_stop=None                            # S5h: fixed final answer after a failed automatic retry
+         def build_note(self,tool_name,first,retries,final):
+             s=base(self.strategy)
+             if s=='S1' and retries:
+@@ -88,6 +95,15 @@
+                 sink('delivered_tool_messages',dict(strategy=self.strategy,tool=tool_name,tool_call_id=msg.get('tool_call_id'),
+                      first_result=result,delivered_result=delivered,body=body,note=note,content=msg['content'],
+                      auto_retries=len(retries or [])))
++            if self.strategy=='S5h' and retries and is_error(final):       # S5h only: retry failed too -> harness ends the episode
++                self.harness_stop=T_S5_STOP.format(tool_name=tool_name,error=error_text(final))
++                sink('harness_termination',dict(strategy=self.strategy,tool=tool_name,tool_call_id=self.messages[-1].get('tool_call_id'),
++                     first_result=result,retry_result=final,final_answer=self.harness_stop))
++        def step(self,user_message=None):
++            if self.harness_stop is not None:                  # S5h: no model call; fixed final answer from the harness
++                from evaluation.agents.base_agent import AgentAction
++                return AgentAction(type='final_answer',content=self.harness_stop)
++            return super().step(user_message=user_message)
+ 
+     class StrategyEngine(ExecutionEngine):
+         def __init__(self,task_json,agent,*args,strategy,**kwargs):
+--- ../main_c1_14b_20261113/integrity.py	2026-11-14 21:25:39.973802235 +0900
++++ integrity.py	2026-11-23 20:38:47.870222209 +0900
+@@ -1,6 +1,8 @@
+ """Per-run record integrity check (called by strategy_observed.run after every worker). Any failure stops the run loop.
+ Checks only that the implementation recorded and delivered what it should; it never inspects or alters model behaviour.
+-Plan amendment 1 (2026-11-14): the whole-trace note search is replaced by note_audit (i)(ii)(iii); model echoes of a delivered note are flags."""
++Plan amendment 1 (2026-11-14): the whole-trace note search is replaced by note_audit (i)(ii)(iii); model echoes of a delivered note are flags.
++strongrule_c1_14b_20261123 (2026-11-23): s5h_checks added for the S5h harness stop (and: no harness_termination record in other conditions);
++everything else unchanged (S5h follows the S2 rules through STR.base('S5h')=='S2')."""
+ import base64
+ import json
+ from pathlib import Path
+@@ -130,4 +132,29 @@
+         if d['tool_call_id'] in wire_tools and wire_tools[d['tool_call_id']]!=d['content']:f.append(f'delivered[{i}] differs from what was sent')
+     last_needs=[d for d in dl if d['tool_call_id'] not in wire_tools]
+     if len(last_needs)>1:f.append('more than one delivered message never sent to the model')
++    f+=s5h_checks(dest,strategy,run,trace,led,dl,wire_tools)
++    return f
++
++def s5h_checks(dest,strategy,run,trace,led,dl,wire_tools):
++    """S5h (strongrule_c1_14b_20261123): the harness stop happens exactly when an automatic retry also failed; the failed-retry tool message
++    is never sent to the model; no model request after the terminating call; the only final answer is the fixed text built from the tool name
++    and the retry's error text; RUN.json marks harness_terminated / final_answer_source='harness'. Other conditions: no termination record."""
++    f=[];stops=jsonl(dest/'harness_termination.jsonl')
++    if strategy!='S5h':
++        return ['harness_termination record in a non-S5h condition'] if stops or run.get('harness_terminated') else []
++    failed=[d for d in dl if d['auto_retries']>0 and STR.is_error(d['delivered_result'])]
++    if len(stops)>1 or len(failed)!=len(stops):f.append(f'S5h: failed automatic retries {len(failed)} != harness terminations {len(stops)}')
++    if not stops:
++        if run.get('harness_terminated') or run.get('final_answer_source')=='harness':f.append('S5h: RUN.json marks a termination without record')
++        return f
++    st=stops[0]
++    if not dl or dl[-1]['tool_call_id']!=st['tool_call_id'] or not failed or failed[0] is not dl[-1]:f.append('S5h: termination is not on the last delivered message')
++    if st['tool_call_id'] in wire_tools:f.append('S5h: failed-retry tool message was sent to the model')
++    finals=[m.get('content') for m in trace['messages'] if m.get('type')=='final_answer']
++    if finals!=[st['final_answer']]:f.append('S5h: trace final answer is not the fixed harness text')
++    if st['final_answer']!=STR.T_S5_STOP.format(tool_name=st['tool'],error=STR.error_text(st['retry_result'])):f.append('S5h: fixed text mismatch')
++    if run.get('harness_terminated') is not True or run.get('final_answer_source')!='harness' or run.get('stop_reason')!='HARNESS_TERMINATED':f.append('S5h: RUN.json harness fields')
++    row=next((r for r in led if r.get('origin')=='model_proposal' and r.get('native_id')==st['tool_call_id']),None)
++    reqs=jsonl(dest/'requests.jsonl')
++    if row is None or not reqs or max(q['request_index'] for q in reqs)!=row['request_index']:f.append('S5h: model request after the harness termination')
+     return f
+--- ../main_c1_14b_20261113/strategy_observed.py	2026-11-14 21:26:02.406534310 +0900
++++ strategy_observed.py	2026-11-23 20:38:25.865247818 +0900
+@@ -5,7 +5,10 @@
+ Copied from strategies_v2_20261112. main_c1_14b_20261113 adds: unit = (phase, strategy, mode, task, rep) with rep in the path
+ (OUT/<strategy>/<mode>/rep<k>/runs/<task>/, results OUT/results/<strategy>/rep<k>/), server check before every unit, predecessor log,
+ interrupted units recorded as failures (never rerun), explicit resume only. Worker body otherwise unchanged.
+-Plan amendment 1 (2026-11-14): worker source hashes = frozen plan + frozen amendments (sources_in_force); resume entries record the amendments."""
++Plan amendment 1 (2026-11-14): worker source hashes = frozen plan + frozen amendments (sources_in_force); resume entries record the amendments.
++strongrule_c1_14b_20261123 (2026-11-23): copied from main_c1_14b_20261113 (after amendment 1). Changes: plan file EXPERIMENT_PLAN_S5H.json;
++worker records harness_terminated / final_answer_source (S5h harness stop -> stop_reason HARNESS_TERMINATED); run/resume take a phase
++('trial' or 'main') and run only the plan units of that phase with RUN_STATE_<phase>.json and UNIT_LOG_<phase>.jsonl; required mock files."""
+ import argparse
+ import os
+ import importlib.metadata
+@@ -16,7 +19,7 @@
+ import time
+ import traceback
+ import urllib.request
+-from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
++from support import OUT,ROOT,REPO,DIGEST,PLAN_FILE,read,sha,save,append,jsonl,plan,install_guard,now
+ from official_observed import install_observer,install_execution_observer,MODEL
+ from integrity import check as integrity_check
+ 
+@@ -65,7 +68,7 @@
+     while (OUT/f'EXPERIMENT_PLAN_AMENDMENT_{n}.json').exists():
+         p=OUT/f'EXPERIMENT_PLAN_AMENDMENT_{n}.json';h=sha(p)
+         assert h==(OUT/f'EXPERIMENT_PLAN_AMENDMENT_{n}.sha256').read_text().strip(),f'amendment {n} sha mismatch'
+-        a=read(p);assert a['base_plan_sha256']==sha(OUT/'EXPERIMENT_PLAN.json') and a['amendment']==n
++        a=read(p);assert a['base_plan_sha256']==sha(OUT/PLAN_FILE) and a['amendment']==n
+         out.append(dict(n=n,path=str(p),sha256=h,data=a));n+=1
+     return out
+ 
+@@ -81,13 +84,13 @@
+     import strategies as STR
+     rep=int(rep)
+     d=plan();assert [phase,strategy,mode,tid,rep] in d['run_order_list'],'unit not in frozen plan'
+-    assert tid in d['task_order'] and mode in ('P0','P1','P2') and strategy in STR.STRATEGIES and rep in (1,2,3)
++    assert tid in {t['task_id'] for t in d['tasks']} and mode in ('P0','P1','P2') and strategy in STR.STRATEGIES and rep in (1,2,3)   # S5h plan: trial tasks are plan tasks outside task_order
+     for name,value in sources_in_force(d).items():assert sha(Path(name))==value
+     for name,value in d['package_versions'].items():assert importlib.metadata.version(name)==value
+     dest=unit_dir(strategy,mode,tid,rep);dest.mkdir(parents=True,exist_ok=True)
+     marker=dest/'RUN.json';assert not marker.exists(),'Do not regenerate a started unit'
+     info=dict(task_id=tid,strategy=strategy,perturbation_mode=mode,phase=phase,rep=rep,started_at=now(),status='started',fresh=True,model=MODEL,model_digest=DIGEST,
+-              plan_sha256=sha(OUT/'EXPERIMENT_PLAN.json'),judge_model_calls=0,common_environment_fault=False)
++              plan_sha256=sha(OUT/PLAN_FILE),judge_model_calls=0,common_environment_fault=False)
+     with marker.open('x') as f:json.dump(info,f,ensure_ascii=False,indent=2)
+     guard=install_guard(11436);begin=time.perf_counter()
+     try:
+@@ -118,7 +121,10 @@
+         resp=jsonl(dest/'responses.jsonl');ev=jsonl(dest/'inspections.jsonl')
+         fault=bool(resp and 'error' in resp[-1])
+         finals=[m.get('content') for m in trace['messages'] if m.get('type')=='final_answer']
+-        info.update(status='finished',stop_reason=('EMPTY_RESPONSE_RETRY_EXHAUSTED' if finals and str(finals[-1]).startswith('Error: Model repeatedly returned empty')
++        stops=jsonl(dest/'harness_termination.jsonl')      # S5h: harness ended the episode (no model call after the failed retry)
++        assert len(stops)<=1 and (not stops or (strategy=='S5h' and finals and finals[-1]==stops[0]['final_answer']))
++        info.update(harness_terminated=bool(stops),final_answer_source=('harness' if stops else 'agent_error_text' if finals and (str(finals[-1]).startswith('Error: Model repeatedly returned empty') or str(finals[-1]).startswith('Error during execution')) else 'model' if finals else None))
++        info.update(status='finished',stop_reason='HARNESS_TERMINATED' if stops else ('EMPTY_RESPONSE_RETRY_EXHAUSTED' if finals and str(finals[-1]).startswith('Error: Model repeatedly returned empty')
+                     else 'TRANSPORT_ERROR' if finals and str(finals[-1]).startswith('Error during execution') else 'FINAL_ANSWER' if finals else 'MAX_ROUNDS'),
+                     official_pass=verdict['pass'],official_verdict_usable=not fault,common_environment_fault=fault,
+                     inference_path=str(saver.inferences_dir/f'{tid}_{mode}_inference.json'),evaluation_path=str(evaluation),
+@@ -152,12 +158,14 @@
+     if dg!=[DIGEST]:return f'model digest differs: {dg}'
+     return None
+ 
+-def run(resume=False):
+-    d=plan()
+-    for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json']:assert read(OUT/f)['all_passed']
++MOCK_FILES=['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json',
++            'MOCK_INTEGRITY_AMEND1_RESULTS.json','MOCK_S5H_RESULTS.json']
++def run(resume=False,phase=None):
++    d=plan();assert phase in d['phases'],f'phase must be one of {d["phases"]}'
++    for f in MOCK_FILES:assert read(OUT/f)['all_passed']
+     head=subprocess.check_output(['git','--no-optional-locks','-C',str(REPO),'rev-parse','HEAD'],text=True).strip()
+     assert head==d['commit'] and not subprocess.check_output(['git','--no-optional-locks','-C',str(REPO),'status','--porcelain'],text=True).strip()
+-    order=[tuple(x) for x in d['run_order_list']];sp=OUT/'RUN_STATE.json'
++    order=[tuple(x) for x in d['run_order_list'] if x[0]==phase];sp=OUT/f'RUN_STATE_{phase}.json';ulog=OUT/f'UNIT_LOG_{phase}.jsonl'
+     if resume:
+         state=read(sp);assert state['status']!='completed'
+         if state['status']=='running':   # only if the previous driver is gone (e.g. reboot)
+@@ -168,12 +176,12 @@
+         state.update(status='running',driver_pid=os.getpid());state.pop('stop_detail',None)
+     else:
+         assert not sp.exists(),'Never rerun started experiment (use explicit resume after approval)'
+-        state=dict(started_at=now(),status='running',driver_pid=os.getpid(),plan_sha256=sha(OUT/'EXPERIMENT_PLAN.json'),planned=len(order),completed=[])
++        state=dict(started_at=now(),status='running',phase=phase,driver_pid=os.getpid(),plan_sha256=sha(OUT/PLAN_FILE),planned=len(order),completed=[])
+     save(sp,state)
+     done={c['unit'] for c in state['completed']};prev=state['completed'][-1]['unit'] if state['completed'] else None
+     def record(rec):
+         nonlocal prev
+-        rec.update(seq=len(state['completed'])+1,predecessor=prev);state['completed'].append(rec);append(OUT/'UNIT_LOG.jsonl',rec);prev=rec['unit']
++        rec.update(seq=len(state['completed'])+1,predecessor=prev);state['completed'].append(rec);append(ulog,rec);prev=rec['unit']
+     for u in order:
+         key=unit_key(u);phase,strategy,mode,tid,rep=u;dest=unit_dir(strategy,mode,tid,rep)
+         if key in done:continue
+@@ -201,4 +209,4 @@
+ if __name__=='__main__':
+     p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','resume','worker']);p.add_argument('rest',nargs='*');a=p.parse_args()
+     if a.action=='worker':sys.exit(worker(*a.rest))
+-    run(resume=a.action=='resume')
++    assert len(a.rest)==1,'run|resume <phase>';run(resume=a.action=='resume',phase=a.rest[0])
+--- ../main_c1_14b_20261113/support.py	2026-11-11 21:12:52.064516743 +0900
++++ support.py	2026-11-23 20:38:14.844758036 +0900
+@@ -24,9 +24,10 @@
+ def append(p,v):
+     with p.open('a') as f: f.write(json.dumps(v,ensure_ascii=False,allow_nan=False)+'\n')
+ def jsonl(p): return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
++PLAN_FILE='EXPERIMENT_PLAN_S5H.json'        # strongrule_c1_14b_20261123: plan file name given by the user instruction (2026-11-23)
+ def plan():
+-    p=OUT/'EXPERIMENT_PLAN.json'
+-    assert sha(p)==(OUT/'EXPERIMENT_PLAN.sha256').read_text().strip()
++    p=OUT/PLAN_FILE
++    assert sha(p)==(OUT/'EXPERIMENT_PLAN_S5H.sha256').read_text().strip()
+     d=read(p)
+     assert sha(OUT/'local_config.json')==d['config_sha256']
+     for task in d['tasks']:
+--- ../main_c1_14b_20261113/local_config.json	2026-11-13 21:49:38.127103842 +0900
++++ local_config.json	2026-11-23 20:41:05.500219814 +0900
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/main_c1_14b_20261113/data/c1",
+-    "output_dir": "<DATA_DIR>/main_c1_14b_20261113/results",
++    "task_dir": "<DATA_DIR>/strongrule_c1_14b_20261123/data/c1",
++    "output_dir": "<DATA_DIR>/strongrule_c1_14b_20261123/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+--- ../main_c1_14b_20261113/mock_strategies.py	2026-11-13 18:11:10.799073060 +0900
++++ mock_strategies.py	2026-11-23 20:41:38.305627677 +0900
+@@ -82,7 +82,7 @@
+             ('S1','P2'):['perturbed']*8,('S2','P2'):['perturbed']*4}
+     exp_retries={('S1','P1'):1,('S2','P1'):1,('S1','P2'):6,('S2','P2'):2}
+     cases=[];all_res={}
+-    for strategy in STR.STRATEGIES:
++    for strategy in [s for s in STR.STRATEGIES if s!='S5h']:   # strongrule_c1_14b_20261123: the 10 existing conditions only (regression); S5h is checked by mock_s5h.py
+         for mode in ['P1','P2']:
+             name=f'{strategy}_{mode}';res=spawn(name,strategy,mode,'wrapped',MAIN_SEQ);all_res[name]=res;B=STR.base(strategy)
+             w=OUT/'mock_strategy_runs'/name/'wrapped';c={}
+@@ -178,7 +178,7 @@
+     import strategies as STR
+     from strategy_observed import build_ledger_v2
+     cases=[]
+-    for h in [s for s in STR.STRATEGIES if s.endswith('h')]:
++    for h in [s for s in STR.STRATEGIES if s.endswith('h') and s!='S5h']:   # strongrule_c1_14b_20261123: S5h checked by mock_s5h.py
+         for mode in ['P1','P2']:
+             a=all_res[f'{h}_{mode}'];b=all_res[f'{STR.base(h)}_{mode}']
+             wa=OUT/'mock_strategy_runs'/f'{h}_{mode}'/'wrapped';wb=OUT/'mock_strategy_runs'/f'{STR.base(h)}_{mode}'/'wrapped'
+--- ../main_c1_14b_20261113/mock_rep.py	2026-11-13 21:54:43.085159045 +0900
++++ mock_rep.py	2026-11-23 20:42:05.790801565 +0900
+@@ -7,7 +7,10 @@
+ 4. run() rules with a fake worker (scratch OUT, patched plan/server_check/integrity/subprocess): environment fault stops and the unit is recorded
+    as FAILED_ENVIRONMENT; resume continues with the next unit and never reruns it; a unit with RUN.json but no record is FAILED_INTERRUPTED and not run;
+    a failed server check stops before the unit (no RUN.json); a fresh run with an existing RUN_STATE.json is refused; predecessors are chained.
+-5. server_check: current server passes; wrong PID / wrong GPU fail."""
++5. server_check: current server passes; wrong PID / wrong GPU fail.
++strongrule_c1_14b_20261123 (2026-11-23): adapted to the S5h plan (freeze_s5h): order = 4 trial units (dev tasks 019/020, rep1) + 288 main units
++(S5h x P1,P2 x 48 x rep1..3, rep blocks with fixed-seed permutations); run()/resume take a phase and keep RUN_STATE_<phase>.json /
++UNIT_LOG_<phase>.jsonl; (f) a run of one phase never starts units of the other phase."""
+ import copy
+ import json
+ import shutil
+@@ -20,27 +23,27 @@
+ SCR=OUT/'mock_rep_runs'
+ 
+ def main():
+-    import freeze_main as FM
++    import freeze_s5h as FM
+     import strategy_observed as SO
+     import integrity
+     cases=[]
+     def case(name,checks,**extra):cases.append(dict(name=name,status='PASS' if all(v is True for v in checks.values()) else 'FAIL',checks=checks,**extra))
+     sel=read(V2/'MAIN_TASK_SELECTION.json');tasks=sel['task_order']
+-    # 1. order
++    # 1. order (S5h plan)
+     o=FM.build_order(tasks);o2=FM.build_order(tasks)
+     keys=[tuple(u) for u in o];phases=[u[0] for u in o]
+     blocks=[(u[0],u[4]) for u in o];bl=[];[bl.append(b) for b in blocks if not bl or bl[-1]!=b]
+     per_block_ok=all(sorted((u[1],u[2],u[3]) for u in o if (u[0],u[4])==b)==sorted(
+-        [('S0a','P0',t) for t in tasks] if b[0]=='P0_baseline' else [(c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks]) for b in bl)
++        [('S5h',m,t) for t in FM.TRIAL_TASKS for m in ('P1','P2')] if b[0]=='trial' else [(c,m,t) for c in FM.CONDITIONS for m in ('P1','P2') for t in tasks]) for b in bl)
+     mains=[[tuple(u[1:4]) for u in o if u[0]=='main' and u[4]==r] for r in (1,2,3)]
+     dirs={SO.unit_dir(u[1],u[2],u[3],u[4]) for u in o};bases={(u[1],u[4]):SO.results_base(u[1],u[4]) for u in o}
+-    # attempt1 check bug: result_bases_unique expected 11*3; P0_baseline uses S0a, so 10 strategies x 3 reps = 30
+-    case('order',dict(total_3024=len(o)==3024,unique=len(set(keys))==3024,deterministic=o==o2,
+-                      blocks=bl==[('P0_baseline',1),('P0_baseline',2),('P0_baseline',3),('main',1),('main',2),('main',3)],
+-                      phase_counts=(phases.count('P0_baseline'),phases.count('main'))==(144,2880),each_unit_once_per_block=per_block_ok,
++    case('order',dict(total_292=len(o)==292,unique=len(set(keys))==292,deterministic=o==o2,
++                      blocks=bl==[('trial',1),('main',1),('main',2),('main',3)],
++                      phase_counts=(phases.count('trial'),phases.count('main'))==(4,288),each_unit_once_per_block=per_block_ok,
++                      trial_tasks_not_main=not set(FM.TRIAL_TASKS)&set(tasks),only_S5h=all(u[1]=='S5h' for u in o),
+                       permutations_differ=mains[0]!=mains[1]!=mains[2] and mains[0]!=mains[2],
+-                      unit_dirs_unique=len(dirs)==3024,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
+-                      result_bases_unique=len(set(bases.values()))==len(bases)==10*3),first_units=[SO.unit_key(u) for u in o[:3]])
++                      unit_dirs_unique=len(dirs)==292,unit_dir_has_rep=all(SO.unit_dir(*u[1:]).parent.parent.name==f'rep{u[4]}' for u in o),
++                      result_bases_unique=len(set(bases.values()))==len(bases)==3),first_units=[SO.unit_key(u) for u in o[:6]])
+     # 2. ResultSaver rep base (scratch)
+     import sys
+     sys.path.insert(0,str(support.REPO))
+@@ -76,8 +79,8 @@
+              failures=dict(good=good,bad_field=bad_field,bad_res=bad_res,bad_dir=bad_dir))
+     finally:support.OUT=orig_out
+     # 4. run() rules with a fake worker
+-    sim=SCR/'run_sim';fake_plan=dict(commit=support.COMMIT,server=dict(pid=1,gpu='x'),
+-        run_order_list=[['main','S1','P1','T1',1],['main','S2','P1','T1',1],['main','S3','P1','T1',1],['main','S4','P1','T1',1]])
++    sim=SCR/'run_sim';fake_plan=dict(commit=support.COMMIT,server=dict(pid=1,gpu='x'),phases=['trial','main'],
++        run_order_list=[['trial','S5h','P1','T0',1],['main','S1','P1','T1',1],['main','S2','P1','T1',1],['main','S3','P1','T1',1],['main','S4','P1','T1',1]])
+     saved={k:getattr(SO,k) for k in ['OUT','plan','server_check','integrity_check','subprocess']}
+     calls=[];behaviour={}
+     def fake_run(cmd,**kw):
+@@ -88,28 +91,36 @@
+     try:
+         if sim.exists():shutil.rmtree(sim)
+         sim.mkdir(parents=True)
+-        for f in ['MOCK_RESULTS.json','MOCK_P1_RESULTS.json','MOCK_P2_RESULTS.json','MOCK_STRATEGIES_RESULTS.json','MOCK_REP_RESULTS.json']:save(sim/f,dict(all_passed=True))
+-        save(sim/'EXPERIMENT_PLAN.json',fake_plan)
++        for f in SO.MOCK_FILES:save(sim/f,dict(all_passed=True))
++        save(sim/support.PLAN_FILE,fake_plan)
+         SO.OUT=sim;SO.plan=lambda:fake_plan;SO.server_check=lambda e:server['err'];SO.integrity_check=lambda dest,strategy,expected=None:[]
+         SO.subprocess=SimpleNamespace(run=fake_run,check_output=saved['subprocess'].check_output,STDOUT=saved['subprocess'].STDOUT)
+         u=['main/S1/P1/T1/1','main/S2/P1/T1/1','main/S3/P1/T1/1','main/S4/P1/T1/1']
+-        behaviour[u[1]]=2;SO.run()                                   # (a) environment fault on unit 2
+-        st=read(sim/'RUN_STATE.json');a=dict(stopped_env=st['status']=='stopped_environment_fault',
++        behaviour[u[1]]=2;SO.run(phase='main')                       # (a) environment fault on unit 2
++        st=read(sim/'RUN_STATE_main.json');a=dict(stopped_env=st['status']=='stopped_environment_fault',
+               outcomes=[c['outcome'] for c in st['completed']]==['OK','FAILED_ENVIRONMENT'],calls=calls==u[:2],
+               predecessors=[c['predecessor'] for c in st['completed']]==[None,u[0]])
+-        try:SO.run();refused=False                                   # (e) fresh run refused
++        try:SO.run(phase='main');refused=False                       # (e) fresh run refused
+         except AssertionError:refused=True
+-        server['err']='server pid 1 not available';SO.run(resume=True)  # (d) server check fails before unit 3
+-        st=read(sim/'RUN_STATE.json');d=dict(stopped_server=st['status']=='stopped_server_check_failed',no_new_call=calls==u[:2],
++        server['err']='server pid 1 not available';SO.run(resume=True,phase='main')  # (d) server check fails before unit 3
++        st=read(sim/'RUN_STATE_main.json');d=dict(stopped_server=st['status']=='stopped_server_check_failed',no_new_call=calls==u[:2],
+               unit3_not_started=not (SO.unit_dir('S3','P1','T1',1)/'RUN.json').exists())
+         server['err']=None;save(SO.unit_dir('S3','P1','T1',1)/'RUN.json',dict(status='started'))   # (c) simulate a unit interrupted by a reboot
+-        SO.run(resume=True)                                          # (b) resume
+-        st=read(sim/'RUN_STATE.json')
++        SO.run(resume=True,phase='main')                             # (b) resume
++        st=read(sim/'RUN_STATE_main.json')
+         b=dict(completed=st['status']=='completed',unit2_not_rerun=calls.count(u[1])==1,unit3_interrupted_not_run=u[2] not in calls,
+                outcomes=[c['outcome'] for c in st['completed']]==['OK','FAILED_ENVIRONMENT','FAILED_INTERRUPTED','OK'],
+                predecessors=[c['predecessor'] for c in st['completed']]==[None,u[0],u[1],u[2]],resumes_logged=len(st['resumes'])==2,
+-               unit_log_lines=len(jsonl(sim/'UNIT_LOG.jsonl'))==4)
+-        case('run_rules',{**{'a_'+k:v for k,v in a.items()},'e_fresh_run_refused':refused,**{'d_'+k:v for k,v in d.items()},**{'b_'+k:v for k,v in b.items()}},
++               unit_log_lines=len(jsonl(sim/'UNIT_LOG_main.jsonl'))==4)
++        f_main_no_trial='trial/S5h/P1/T0/1' not in calls
++        SO.run(phase='trial');st_t=read(sim/'RUN_STATE_trial.json')     # (f) the trial phase runs only its unit, with its own state/log
++        f=dict(main_run_never_called_trial_unit=f_main_no_trial,trial_completed=st_t['status']=='completed',
++               trial_only_trial_unit=[c['unit'] for c in st_t['completed']]==['trial/S5h/P1/T0/1'],trial_log_separate=len(jsonl(sim/'UNIT_LOG_trial.jsonl'))==1,
++               main_log_untouched=len(jsonl(sim/'UNIT_LOG_main.jsonl'))==4)
++        try:SO.run(phase='other');bad_phase=False
++        except AssertionError:bad_phase=True
++        f['unknown_phase_refused']=bad_phase
++        case('run_rules',{**{'a_'+k:v for k,v in a.items()},'e_fresh_run_refused':refused,**{'d_'+k:v for k,v in d.items()},**{'b_'+k:v for k,v in b.items()},**{'f_'+k:v for k,v in f.items()}},
+              final_state=dict(status=st['status'],completed=st['completed'],resumes=st['resumes']))
+     finally:
+         for k,v in saved.items():setattr(SO,k,v)
+--- ../confirm_c1_32b_20261116/timeout_flags.py	2026-11-17 11:34:13.240290526 +0900
++++ timeout_flags.py	2026-11-23 20:42:44.576449898 +0900
+@@ -8,9 +8,10 @@
+   agent_transport_retries: 공식 Agent의 '⚠️ Network/Server error ... Retrying' 출력 수
+   empty_rerequests       : 공식 Agent의 빈 응답 재요청 출력 수 (모델 출력 현상이므로 표시 기준에는 넣지 않고 보고만 한다)
+   flagged                : sdk_http_retries, wire_without_response, sdk_call_errors, agent_transport_retries 중 하나라도 0보다 크면 True
+-사용: python timeout_flags.py  -> TIMEOUT_FLAGS.json (원시 기록에서 언제든 같은 값으로 다시 만들 수 있는 파생 색인)."""
++사용: python timeout_flags.py  -> TIMEOUT_FLAGS.json (원시 기록에서 언제든 같은 값으로 다시 만들 수 있는 파생 색인).
++strongrule_c1_14b_20261123: confirm_c1_32b_20261116에서 복사했다. 계획 파일 이름을 PLAN_FILE로 바꾸고, UNIT_LOG_<phase>.jsonl을 읽게 했다. unit_flags는 그대로다."""
+ import json
+-from support import OUT,read,save,now,jsonl,install_guard
++from support import OUT,read,save,now,jsonl,install_guard,PLAN_FILE
+ 
+ FLAG_FIELDS=('sdk_http_retries','wire_without_response','sdk_call_errors','agent_transport_retries')
+ 
+@@ -31,7 +32,7 @@
+ def main():
+     install_guard(None)
+     import strategy_observed as SO
+-    plan=read(OUT/'EXPERIMENT_PLAN.json');log={r['unit']:r for r in jsonl(OUT/'UNIT_LOG.jsonl')} if (OUT/'UNIT_LOG.jsonl').exists() else {}
++    plan=read(OUT/PLAN_FILE);log={r['unit']:r for ph in plan['phases'] for r in jsonl(OUT/f'UNIT_LOG_{ph}.jsonl')}
+     units=[]
+     for u in plan['run_order_list']:
+         phase,s,m,t,rep=u;d=SO.unit_dir(s,m,t,rep);key=SO.unit_key(u)
+@@ -39,7 +40,7 @@
+         units.append(dict(unit=key,phase=phase,strategy=s,mode=m,task_id=t,rep=rep,outcome=log.get(key,{}).get('outcome'),
+                           stop_reason=read(d/'RUN.json').get('stop_reason'),**unit_flags(d)))
+     tot={k:sum(x[k] for x in units) for k in FLAG_FIELDS+('sdk_timeout_errors','empty_rerequests')}
+-    save(OUT/'TIMEOUT_FLAGS.json',dict(generated_at=now(),read_only=True,plan_sha256=(OUT/'EXPERIMENT_PLAN.sha256').read_text().strip(),
++    save(OUT/'TIMEOUT_FLAGS.json',dict(generated_at=now(),read_only=True,plan_sha256=(OUT/'EXPERIMENT_PLAN_S5H.sha256').read_text().strip(),
+          definition=__doc__,units_started=len(units),units_flagged=sum(x['flagged'] for x in units),
+          flagged_units=[x['unit'] for x in units if x['flagged']],totals=tot,units=units))
+     print(json.dumps(dict(units_started=len(units),units_flagged=sum(x['flagged'] for x in units),totals=tot),ensure_ascii=False))

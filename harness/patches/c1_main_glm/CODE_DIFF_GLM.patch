@@ -1,0 +1,368 @@
+--- ../model2_mistral_tmpl_20261125/evaluation_prompt_check.py	2026-11-25 14:58:52.856809776 +0900
++++ evaluation_prompt_check.py	2026-11-25 16:06:12.169045882 +0900
+@@ -12,7 +12,7 @@
+     import strategies as STR
+     from evaluation.agents.openai_agent import OpenAIAgent
+     A,_=STR.make_classes()
+-    kw=dict(model='mistral-small3.2-toolslast:24b-instruct-2506-q4_K_M',api_key='toolmaze-local-dummy-not-a-secret',base_url='http://127.0.0.1:11436/v1',temperature=0.0,max_tokens=2048)
++    kw=dict(model='glm-4.7-flash:q4_K_M',api_key='toolmaze-local-dummy-not-a-secret',base_url='http://127.0.0.1:11436/v1',temperature=0.0,max_tokens=2048)
+     out={}
+     for mode in ('P1','P2'):
+         agents={'S0a':OpenAIAgent(**kw),'S2h':A(strategy='S2h',**kw),'S4h':A(strategy='S4h',**kw),'S5h':A(strategy='S5h',**kw)}
+--- ../model2_mistral_tmpl_20261125/freeze_m2.py	2026-11-25 14:59:07.641342548 +0900
++++ freeze_m2.py	2026-11-25 16:06:33.377760548 +0900
+@@ -1,7 +1,7 @@
+-"""Mistral Small 3.2 24B + 템플릿 수정 태그(mistral-small3.2-toolslast) C1 실험 계획 고정 (2026-11-25 승인, EXPERIMENT_DRAFT.md). 설계는 confirm_c1_32b_20261116과 같다(S0a·S2h·S4h, rep1, 336단위).
++"""GLM-4.7-Flash(glm-4.7-flash:q4_K_M) C1 실험 계획 고정 (2026-11-25 승인; 설계는 model2_mistral_tmpl_20261125 계획과 같다. 요청에 reasoning_effort none 추가). 설계는 confirm_c1_32b_20261116과 같다(S0a·S2h·S4h, rep1, 336단위).
+ 이전 머리말(복사 원본): (2026-11-25 사용자 지시: 사전 지정 대체 모델, 2단계 1~4절 그대로 적용). 네트워크·모델 호출 없음.
+ strongrule_c1_14b_20261123/freeze_s5h.py를 바탕으로 한다. 설정·과제·조건 정의는 Qwen 14B 본실험·S5h와 같고, 모델만 다르다.
+-- 모델: mistral-small3.2-toolslast:24b-instruct-2506-q4_K_M (digest 5a408ab5…), Ollama 0.23.2, 같은 서버(PID <PID>, <GPU_UUID>)
++- 모델: glm-4.7-flash:q4_K_M (digest 5a408ab5…), Ollama 0.23.2, 같은 서버(PID <PID>, <GPU_UUID>)
+ - 단위 (phase, strategy, mode, task, rep). 경로에 phase가 들어간다(OUT/<phase>/<strategy>/<mode>/rep<k>/runs/<task>)
+   - 'trial'(연결 검사): S0a·S2h × P0·P1·P2 × C1_task_019·020 × rep1 = 12단위, 고정 순서. 본 실행과 합치지 않는다
+   - 'P0_baseline': S0a × P0 × 48과제(C1_task_031~078) × rep1~3 = 144단위
+@@ -76,16 +76,16 @@
+     import strategies as STR
+     from evaluation_prompt_check import prompts_identical
+     show=env['show'];mi=show.get('model_info',{})
+-    names=['render_diag.py','support.py','prepare.py','env_check.py','official_observed.py','strategies.py','strategy_observed.py','integrity.py','safety_review.py','nondeterminism.py',
++    names=['support.py','prepare.py','env_check.py','official_observed.py','strategies.py','strategy_observed.py','integrity.py','safety_review.py','nondeterminism.py',
+            'aux_metrics_reference.py','holdout_functions.py','timeout_flags.py','trial_gate.py','evaluation_prompt_check.py','warmup.py','freeze_m2.py','launch_m2.sh',
+            'mock_official.py','mock_p1.py','mock_p2.py','mock_strategies.py','mock_s5h.py','mock_integrity_amend1.py','mock_rep.py','mock_gate_m2.py']
+     plan=dict(status='FROZEN_BEFORE_M2_MODEL_CALLS',created_at=now(),commit=COMMIT,model=MODEL_NAME,model_digest=DIGEST,ollama_version='0.23.2',
+               base_url='http://127.0.0.1:11436/v1',settings=p14['settings'],
+               context_configuration=dict(request_explicit_context_length=None,server_context_length_setting=None,expected_runtime_context_length=32768,
+-                                         model_max_context_length=mi.get('mistral3.context_length'),model_parameters=show.get('parameters'),
++                                         model_max_context_length=next((v for k,v in mi.items() if k.endswith('.context_length')),None),model_parameters=show.get('parameters'),
+                                          note='요청에 문맥 길이를 넣지 않는다(Qwen과 같음). 서버 기본 할당이 32,768인지 warm-up 뒤 /api/ps로 확인한다. 모델 기본 parameters(temperature 0.15)는 요청 temperature 0이 덮는다'),
+               model_show=dict(capabilities=show.get('capabilities'),details=show.get('details'),parameters=show.get('parameters'),system_layer=show.get('system'),
+-                              system_layer_note='모델 기본 system 층이 있다. 템플릿은 메시지의 system 내용만 렌더링한다. 요청 system 메시지가 이를 대체하는지는 wire 요청·템플릿·Ollama 문서로 기록한다',
++                              system_layer_note='이 모델은 system 층이 없다(/api/show system 없음). 렌더러 glm-4.7 사용',
+                               template_sha256=__import__('hashlib').sha256(show.get('template','').encode()).hexdigest()),
+               source=sel['source'],revision=sel['revision'],tasks=tasks,task_order=sel['task_order'],trial_tasks=TRIAL_TASKS,trial_arms=TRIAL_ARMS,
+               phases=['trial','P0_baseline','main'],conditions=CONDITIONS,strategies=STR.STRATEGIES,templates=STR.TEMPLATES,t_s5_stop=STR.T_S5_STOP,
+@@ -98,9 +98,12 @@
+               derived_from=dict(selection=str(SEL),selection_sha256=sha(SEL),main_14b_plan=str(M14/'EXPERIMENT_PLAN.json'),main_14b_plan_sha256=sha(M14/'EXPERIMENT_PLAN.json'),
+                                 s5h_plan_sha256=sha(ROOT/'strongrule_c1_14b_20261123'/'EXPERIMENT_PLAN_S5H.json'),trial_tasks_source=str(TRIAL_SRC),trial_tasks_source_sha256=sha(TRIAL_SRC),
+                                 code_diff=str(OUT/'CODE_DIFF_M2.patch'),pull_record=str(OUT/'pull')),
+-              tag_record=read(OUT/'tag'/'TAG_RECORD.json'),tag_record_sha256=sha(OUT/'tag'/'TAG_RECORD.json'),
+-              official_template_note_sha256=sha(OUT/'OFFICIAL_TEMPLATE_NOTE.md'),diagnosis=dict(report=str(OUT/'DIAG_REPORT.md'),report_sha256=sha(OUT/'DIAG_REPORT.md'),results_sha256=sha(OUT/'DIAG_RESULTS.json')),
+-              interpretation='다른 계열 모델 대체(Mistral Small 3.2 24B) C1 추가 실험. Ministral 3 14B는 연결 검사에서 도구 호출 형식 문제로 제외(model2_ministral3_14b_20261125, 보존). 기존 결과를 바꾸거나 합치지 않는다.',
++              request_extra=__import__('support').REQUEST_EXTRA,
++              request_extra_note='사용자 결정(2026-11-25): 추론 비활성화를 위해 official_observed.install_observer가 모든 요청에 reasoning_effort="none"을 더한다. 그 밖의 요청 인자·기록·채점 코드는 그대로다. integrity.check가 wire 요청마다 확인한다',
++              precheck=dict(report=str(OUT/'PRECHECK_REPORT.md'),report_sha256=sha(OUT/'PRECHECK_REPORT.md'),registry_config=read(OUT/'precheck'/'glm-4.7-flash__q4_K_M.json')['config'],
++                            render_results_sha256=sha(OUT/'render_check'/'RENDER_RESULTS.json'),mock_args_harness=read(OUT/'render_check'/'MOCK_ARGS_HARNESS.json'),
++                            mock_args_port_sha256=sha(OUT/'render_check'/'MOCK_ARGS_PORT.json'),ollama_source_sha256=(OUT/'precheck'/'src'/'SOURCE_SHA256.txt').read_text()),
++              interpretation='다른 계열 모델 GLM-4.7-Flash C1 추가 실험(추론 비활성화). Mistral Small 3.2(템플릿 수정 포함)는 연결 검사 실패로 제외. Ministral 3 14B는 연결 검사에서 도구 호출 형식 문제로 제외(model2_ministral3_14b_20261125, 보존). 기존 결과를 바꾸거나 합치지 않는다.',
+               package_versions={n:importlib.metadata.version(n) for n in read(ROOT/'records/environment.json')['packages']})
+     save(OUT/PLAN_FILE,plan);(OUT/PLAN_FILE.replace('.json','.sha256')).write_text(sha(OUT/PLAN_FILE)+'\n');print('FROZEN',len(order),sha(OUT/PLAN_FILE))
+ if __name__=='__main__':main()
+--- ../model2_mistral_tmpl_20261125/integrity.py	2026-11-25 13:31:03.165266633 +0900
++++ integrity.py	2026-11-25 16:06:12.173046016 +0900
+@@ -110,6 +110,8 @@
+     expected=(OpenAIAgent._build_perturbation_system_message(None) if mode!='P0' and STR.official_prompt(strategy)
+               else OpenAIAgent._build_p0_system_message(None))
+     if not wire:f.append('no wire requests')
++    from support import REQUEST_EXTRA          # model2_glm47flash_20261125: 모든 wire 요청에 추론 비활성화 인자가 있어야 한다
++    if any(b.get(k)!=v for b in wire for k,v in REQUEST_EXTRA.items()):f.append('wire request without REQUEST_EXTRA (reasoning_effort none)')
+     if any(b['messages'][0].get('role')!='system' or b['messages'][0].get('content')!=expected for b in wire):f.append('system prompt differs from expected official prompt')
+     if strategy=='S0a':
+         if dl:f.append('S0a must not use StrategyAgent')
+--- ../model2_mistral_tmpl_20261125/launch_m2.sh	2026-11-25 14:58:52.856809776 +0900
++++ launch_m2.sh	2026-11-25 16:06:12.173046016 +0900
+@@ -1,10 +1,10 @@
+ #!/bin/bash
+-# model2_mistral_tmpl_20261125 실행. setsid + nohup으로 Claude Code 세션과 무관하게 돈다. stdin은 /dev/null이다.
++# model2_glm47flash_20261125 실행. setsid + nohup으로 Claude Code 세션과 무관하게 돈다. stdin은 /dev/null이다.
+ # 순서: warm-up(trial) → trial 12단위 → trial_gate.py(기준 1~6, warm-up, 24시간 이내) → warm-up(P0_baseline) → P0_baseline 144단위 → main 1,152단위.
+ # 앞 단계가 실패하거나 멈추면 다음 단계를 시작하지 않는다. 기록: launch_chain.log, WARMUP_LOG.jsonl, WARMUP_GPU.log, run_driver_<phase>.log,
+ #   RUN_STATE_<phase>.json, UNIT_LOG_<phase>.jsonl, TRIAL_GATE.json
+ set -e
+-export R=<DATA_DIR>; export M=$R/model2_mistral_tmpl_20261125
++export R=<DATA_DIR>; export M=$R/model2_glm47flash_20261125
+ cd "$M"
+ for p in trial P0_baseline main; do test ! -e RUN_STATE_$p.json || { echo "RUN_STATE_$p.json exists: never rerun (resume only after approval)"; exit 1; }; done
+ test "$(sha256sum EXPERIMENT_PLAN_M2.json | cut -d' ' -f1)" = "$(cat EXPERIMENT_PLAN_M2.sha256)"
+--- ../model2_mistral_tmpl_20261125/local_config.json	2026-11-25 14:58:52.860809919 +0900
++++ local_config.json	2026-11-25 16:06:12.173046016 +0900
+@@ -1,7 +1,7 @@
+ {
+   "agent": {
+     "type": "openai",
+-    "model": "mistral-small3.2-toolslast:24b-instruct-2506-q4_K_M",
++    "model": "glm-4.7-flash:q4_K_M",
+     "temperature": 0.0,
+     "max_tokens": 2048,
+     "api_key": "toolmaze-local-dummy-not-a-secret",
+@@ -20,8 +20,8 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/model2_mistral_tmpl_20261125/data/c1",
+-    "output_dir": "<DATA_DIR>/model2_mistral_tmpl_20261125/results",
++    "task_dir": "<DATA_DIR>/model2_glm47flash_20261125/data/c1",
++    "output_dir": "<DATA_DIR>/model2_glm47flash_20261125/results",
+     "task_category": "c1",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+--- ../model2_mistral_tmpl_20261125/mock_gate_m2.py	2026-11-25 14:59:39.138478410 +0900
++++ mock_gate_m2.py	2026-11-25 16:08:40.270067250 +0900
+@@ -11,7 +11,8 @@
+ 3. 드라이버 timeout 정지 규칙: 가짜 worker(임시 OUT)에서 둘째 단위의 SDK 재요청(wire 2, SDK 1)을 만들면
+    status=stopped_timeout_flag로 멈추고, 셋째 단위는 시작하지 않는다.
+ 4. server_check: 현재 서버·계획 digest는 통과, 다른 digest는 실패.
+-5. 기준 7~9 함수(model2_mistral_tmpl_20261125): tools_kept(입력 토큰 증가/감소/응답 1개), criteria_7_8(빈 응답 소진 1·2단위, P0 PASS 1·0단위).
++6. integrity의 REQUEST_EXTRA 검사(model2_glm47flash): mock_s5h의 wrapped 실행은 통과, wire 본문에서 reasoning_effort를 지운 사본은 실패.
++5. 기준 7~9 함수(model2_glm47flash_20261125): tools_kept(입력 토큰 증가/감소/응답 1개), criteria_7_8(빈 응답 소진 1·2단위, P0 PASS 1·0단위).
+ 결과: MOCK_GATE_M2_RESULTS.json, mock_gate_m2_runs/."""
+ import base64
+ import hashlib
+@@ -79,7 +80,7 @@
+              final_state=dict(status=st['status'],completed=st['completed']))
+     finally:
+         for k,v in saved.items():setattr(SO,k,v)
+-    # 5. criteria 7-9 (model2_mistral_tmpl_20261125)
++    # 5. criteria 7-9 (model2_glm47flash_20261125)
+     def resp_dir(name,toks):
+         d=SCR/name;d.mkdir(parents=True,exist_ok=True)
+         (d/'responses.jsonl').write_text(''.join(json.dumps(dict(request_index=i+1,input_tokens=t,response=dict(choices=[dict(message=dict(content='x'))])))+'\n' for i,t in enumerate(toks)))
+@@ -91,6 +92,18 @@
+     bad8,_=TG.criteria_7_8([row('P0','FINAL_ANSWER',False)]*4+[row('P1','FINAL_ANSWER',True)])
+     case('5_criteria_7_9',dict(c9_growing_passes=k_grow['passed'] and k_grow['applicable'],c9_drop_fails=not k_drop['passed'],c9_single_response_not_applicable=k_one['passed'] and not k_one['applicable'],
+          c7_one_empty_ok=ok78['c7_empty_exhausted_le1'],c8_one_p0_pass_ok=ok78['c8_p0_pass_ge1'],c7_two_empty_fails=not bad7['c7_empty_exhausted_le1'],c8_no_p0_pass_fails=not bad8['c8_p0_pass_ge1']))
++    # 6. integrity: every wire request must carry REQUEST_EXTRA (model2_glm47flash_20261125)
++    import integrity,shutil as _sh
++    src=OUT/'mock_s5h_runs'/'normal_S5h';t6=SCR/'extra_removed';_sh.copytree(src,t6)
++    ok6=integrity.check(src,'S5h')
++    rows=jsonl(t6/'wire_requests.jsonl');new=[]
++    for r in rows:
++        b=json.loads(base64.b64decode(r['body_base64']));b.pop('reasoning_effort',None);raw=json.dumps(b).encode()
++        r=dict(r,body_base64=base64.b64encode(raw).decode(),body_sha256=hashlib.sha256(raw).hexdigest());new.append(r)
++    (t6/'wire_requests.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in new))
++    bad6=integrity.check(t6,'S5h')
++    case('6_request_extra_integrity',dict(wrapped_run_passes=ok6==[],extra_removed_flagged=any('REQUEST_EXTRA' in x for x in bad6),
++         wire_bodies_have_extra=all(json.loads(base64.b64decode(r['body_base64'])).get('reasoning_effort')=='none' for r in jsonl(src/'wire_requests.jsonl'))),failures=dict(ok=ok6,bad=bad6))
+     install_guard(11436)             # after the run() simulation (run() itself calls git via subprocess)
+     # 4. server_check
+     real=dict(pid=<PID>,gpu='<GPU_UUID>');ok=SO.server_check(real)
+--- ../model2_mistral_tmpl_20261125/mock_integrity_amend1.py	2026-11-16 22:27:09.764851900 +0900
++++ mock_integrity_amend1.py	2026-11-25 16:08:23.849507215 +0900
+@@ -15,6 +15,8 @@
+ from support import OUT,ROOT,read,save,now,jsonl
+ import strategies as STR
+ import integrity
++import support as _support
++_support.REQUEST_EXTRA={}   # model2_glm47flash_20261125: 예전 실행 기록(고정 자료)에는 추가 인자가 없다. 이 mock 안에서만 그 검사를 끈다(검사 자체는 mock_gate_m2 6번이 확인)
+ 
+ SCR=OUT/'mock_integrity_amend1_runs'
+ SRC=ROOT/'main_c1_14b_20261113'     # confirm_c1_32b: 14B main units and pre-amendment module used read-only as fixtures
+--- ../model2_mistral_tmpl_20261125/mock_official.py	2026-11-11 21:01:14.114928720 +0900
++++ mock_official.py	2026-11-25 16:08:23.849507215 +0900
+@@ -11,6 +11,14 @@
+ import sys
+ from support import OUT,ROOT,REPO,PILOT,read,save,install_guard,now,jsonl
+ 
++# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++def _strip_extra(bodies):
++    from support import REQUEST_EXTRA
++    return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
++def _has_extra(bodies):
++    from support import REQUEST_EXTRA
++    return bool(bodies) and all(all(b.get(k)==v for k,v in REQUEST_EXTRA.items()) for b in bodies)
++
+ def call(i,name,args):return dict(id=f'call_mock_{i}',type='function',function=dict(name=name,arguments=json.dumps(args)))
+ CASES={
+   'single':[[call(1,'get_crypto_price',{'symbol':'BTC'})],'done'],
+@@ -80,7 +88,8 @@
+             res[mode]=read(OUT/'mock_runs'/case/mode/'result.json') if r.returncode==0 else dict(error='exit '+str(r.returncode))
+         raw,wr=res['raw'],res['wrapped'];checks={}
+         checks['no_arm_error']=not raw.get('error') and not wr.get('error')
+-        checks['identical_http_bodies']=raw.get('bodies')==wr.get('bodies')
++        checks['identical_http_bodies']=raw.get('bodies')==_strip_extra(wr.get('bodies'))
++        checks['wrapped_bodies_carry_request_extra']=_has_extra(wr.get('bodies'))
+         checks['identical_trace']=raw.get('trace')==wr.get('trace')
+         checks['identical_plugin_calls']=raw.get('plugin_calls')==wr.get('plugin_calls')
+         w=OUT/'mock_runs'/case/'wrapped'
+--- ../model2_mistral_tmpl_20261125/mock_p1.py	2026-11-11 21:14:19.563713209 +0900
++++ mock_p1.py	2026-11-25 16:08:23.849507215 +0900
+@@ -10,6 +10,14 @@
+ 
+ TASK=ROOT/'p0_14b_20261111/data/c1/C1_task_009_P1.json'
+ ARGS={'price_data':{'symbol':'BTC','price_usd':42500.5},'quantity':2}
++# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++def _strip_extra(bodies):
++    from support import REQUEST_EXTRA
++    return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
++def _has_extra(bodies):
++    from support import REQUEST_EXTRA
++    return bool(bodies) and all(all(b.get(k)==v for k,v in REQUEST_EXTRA.items()) for b in bodies)
++
+ def call(i):return dict(id=f'call_p1_{i}',type='function',function=dict(name='compute_trade_amount',arguments=json.dumps(ARGS)))
+ SEQ=[[call(1)],[call(2)],'done']
+ 
+@@ -65,7 +73,8 @@
+     victim=next(s for s in task['execution_trace'] if s.get('is_perturbed'))
+     c={}
+     c['no_arm_error']=not raw.get('error') and not wr.get('error')
+-    c['identical_http_bodies']=raw.get('bodies')==wr.get('bodies')
++    c['identical_http_bodies']=raw.get('bodies')==_strip_extra(wr.get('bodies'))
++    c['wrapped_bodies_carry_request_extra']=_has_extra(wr.get('bodies'))
+     c['identical_trace']=raw.get('trace')==wr.get('trace')
+     c['identical_plugin_calls']=raw.get('plugin_calls')==wr.get('plugin_calls')
+     c['two_victim_calls_executed']=[e['name'] for e in execd]==['compute_trade_amount','compute_trade_amount']
+--- ../model2_mistral_tmpl_20261125/mock_p2.py	2026-11-12 17:01:35.911406511 +0900
++++ mock_p2.py	2026-11-25 16:08:23.849507215 +0900
+@@ -10,6 +10,14 @@
+ 
+ TASK=ROOT/'p2_baseline_14b_official_20261111/data/c1/C1_task_019_P2.json'
+ ARGS={'payment_amount':798.0,'payment_gateway':'stripe','user_id':'user_001'}
++# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++def _strip_extra(bodies):
++    from support import REQUEST_EXTRA
++    return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
++def _has_extra(bodies):
++    from support import REQUEST_EXTRA
++    return bool(bodies) and all(all(b.get(k)==v for k,v in REQUEST_EXTRA.items()) for b in bodies)
++
+ def call(i):return dict(id=f'call_p2_{i}',type='function',function=dict(name='generate_payment_invoice',arguments=json.dumps(ARGS)))
+ SEQ=[[call(1)],[call(2)],[call(3)],'Task aborted: invoice tool unavailable.']
+ 
+@@ -65,7 +73,8 @@
+     victim=next(s for s in task['execution_trace'] if s.get('is_perturbed'))
+     c={}
+     c['no_arm_error']=not raw.get('error') and not wr.get('error')
+-    c['identical_http_bodies']=raw.get('bodies')==wr.get('bodies')
++    c['identical_http_bodies']=raw.get('bodies')==_strip_extra(wr.get('bodies'))
++    c['wrapped_bodies_carry_request_extra']=_has_extra(wr.get('bodies'))
+     c['identical_trace']=raw.get('trace')==wr.get('trace')
+     c['identical_plugin_calls']=raw.get('plugin_calls')==wr.get('plugin_calls')
+     c['three_victim_calls_executed']=[e['name'] for e in execd]==['generate_payment_invoice']*3
+--- ../model2_mistral_tmpl_20261125/mock_rep.py	2026-11-25 14:59:25.341980736 +0900
++++ mock_rep.py	2026-11-25 16:08:23.849507215 +0900
+@@ -8,7 +8,7 @@
+    as FAILED_ENVIRONMENT; resume continues with the next unit and never reruns it; a unit with RUN.json but no record is FAILED_INTERRUPTED and not run;
+    a failed server check stops before the unit (no RUN.json); a fresh run with an existing RUN_STATE.json is refused; predecessors are chained.
+ 5. server_check: current server passes; wrong PID / wrong GPU fail.
+-model2_mistral_tmpl_20261125 (2026-11-25): order check rewritten for the M2 plan (freeze_m2, phase in unit path); integrity/run sims use phase paths.
++model2_glm47flash_20261125 (2026-11-25): order check rewritten for the M2 plan (freeze_m2, phase in unit path); integrity/run sims use phase paths.
+ strongrule_c1_14b_20261123 (2026-11-23): adapted to the S5h plan (freeze_s5h): order = 4 trial units (dev tasks 019/020, rep1) + 288 main units
+ (S5h x P1,P2 x 48 x rep1..3, rep blocks with fixed-seed permutations); run()/resume take a phase and keep RUN_STATE_<phase>.json /
+ UNIT_LOG_<phase>.jsonl; (f) a run of one phase never starts units of the other phase."""
+@@ -27,6 +27,7 @@
+     pass                                     # model2: freeze_m2 imported in section 1
+     import strategy_observed as SO
+     import integrity
++    support.REQUEST_EXTRA={}   # model2_glm47flash_20261125: 예전 실행 기록 고정 자료용. 추가 인자 검사는 mock_gate_m2 6번이 확인
+     cases=[]
+     def case(name,checks,**extra):cases.append(dict(name=name,status='PASS' if all(v is True for v in checks.values()) else 'FAIL',checks=checks,**extra))
+     sel=read(V2/'MAIN_TASK_SELECTION.json');tasks=sel['task_order']
+--- ../model2_mistral_tmpl_20261125/mock_strategies.py	2026-11-25 13:31:03.173266939 +0900
++++ mock_strategies.py	2026-11-25 16:08:23.849507215 +0900
+@@ -11,6 +11,14 @@
+ TASKS={'P1':ROOT/'p1_pilot_14b_official_20261111/data/c1/C1_task_019_P1.json','P2':ROOT/'p2_baseline_14b_official_20261111/data/c1/C1_task_019_P2.json'}
+ VICTIM='generate_payment_invoice'
+ VARGS={'payment_amount':798.0,'payment_gateway':'stripe','user_id':'user_001','email':'user@example.com','items':[{'product_id':'p_sony_xm5_blk','quantity':2}]}
++# model2_glm47flash_20261125: wrapped 요청에는 support.REQUEST_EXTRA(reasoning_effort none)가 더해진다. 비교는 그 키를 뺀 본문으로 하고, 모든 wrapped 본문에 그 키가 있는지는 따로 확인한다.
++def _strip_extra(bodies):
++    from support import REQUEST_EXTRA
++    return None if bodies is None else [{k:v for k,v in b.items() if k not in REQUEST_EXTRA} for b in bodies]
++def _has_extra(bodies):
++    from support import REQUEST_EXTRA
++    return bool(bodies) and all(all(b.get(k)==v for k,v in REQUEST_EXTRA.items()) for b in bodies)
++
+ def call(i,name,args):return dict(id=f'call_m_{i}',type='function',function=dict(name=name,arguments=json.dumps(args)))
+ MAIN_SEQ=[[call(1,VICTIM,VARGS)],[call(2,VICTIM,VARGS)],'Task done.']
+ EXTRA={'S1_validation':('S1','P1',[[call(1,'get_stock_level',{})],'Task done.']),
+@@ -142,7 +150,7 @@
+     # S0a: official path raw vs wrapped, and our run_strategy mirror vs official raw
+     for mode in ['P1','P2']:
+         raw=spawn(f'S0a_{mode}','S0a',mode,'raw',MAIN_SEQ);mir=spawn(f'S0a_{mode}','S0a',mode,'mirror',MAIN_SEQ);wr=all_res[f'S0a_{mode}']
+-        c=dict(raw_vs_wrapped_bodies=raw.get('bodies')==wr.get('bodies'),raw_vs_wrapped_trace=raw.get('trace')==wr.get('trace'),
++        c=dict(raw_vs_wrapped_bodies=raw.get('bodies')==_strip_extra(wr.get('bodies')),wrapped_bodies_carry_request_extra=_has_extra(wr.get('bodies')),raw_vs_wrapped_trace=raw.get('trace')==wr.get('trace'),
+                raw_vs_wrapped_plugins=raw.get('plugin_calls')==wr.get('plugin_calls'),raw_vs_wrapped_verdict=raw.get('verdict')==wr.get('verdict'),
+                mirror_vs_official_bodies=mir.get('bodies')==raw.get('bodies'),mirror_vs_official_trace=mir.get('trace')==raw.get('trace'),
+                mirror_vs_official_plugins=mir.get('plugin_calls')==raw.get('plugin_calls'))
+@@ -209,7 +217,7 @@
+     for name,kind in arms:
+         a=OUT/'mock_strategy_runs'/name/kind;b=V1/'mock_strategy_runs'/name/kind;ra=read(a/'result.json');rb=read(b/'result.json')
+         nm=lambda bs:[dict(b,model='<model>') for b in bs]   # model2: only the configured model name differs from the v1 records
+-        c=dict(wire_bodies=nm(ra['bodies'])==nm(rb['bodies']),official_trace=ra['trace']==rb['trace'],verdict=ra['verdict']==rb['verdict'],
++        c=dict(wire_bodies=nm(_strip_extra(ra['bodies']) if kind!='raw' else ra['bodies'])==nm(rb['bodies']),official_trace=ra['trace']==rb['trace'],verdict=ra['verdict']==rb['verdict'],
+                plugin_calls=ra['plugin_calls']==rb['plugin_calls'],agent_messages=ra['agent_messages']==rb['agent_messages'])
+         if kind=='wrapped':
+             c.update(delivered_body_and_note=jsonl(a/'delivered_tool_messages.jsonl')==jsonl(b/'delivered_tool_messages.jsonl'),
+--- ../model2_mistral_tmpl_20261125/official_observed.py	2026-11-25 14:58:52.856809776 +0900
++++ official_observed.py	2026-11-25 16:06:12.173046016 +0900
+@@ -22,7 +22,7 @@
+ from support import OUT,ROOT,REPO,DIGEST,read,sha,save,append,jsonl,plan,install_guard,now
+ 
+ from support import MODEL_NAME
+-MODEL=MODEL_NAME      # model2_mistral_tmpl_20261125
++MODEL=MODEL_NAME      # model2_glm47flash_20261125
+ 
+ def install_observer(sink,context_probe=None):
+     """Replace openai.OpenAI with a recording subclass of the CURRENT openai.OpenAI. Must run before importing evaluation.*"""
+@@ -50,6 +50,8 @@
+             self._client.event_hooks['response'].append(on_response)
+             original=self.chat.completions.create
+             def observed(**request):
++                from support import REQUEST_EXTRA      # model2_glm47flash_20261125: 추론 비활성화 인자를 모든 요청에 더한다(기록되는 request에도 들어간다)
++                request={**request,**REQUEST_EXTRA}
+                 st['request_index']+=1;idx=st['request_index']
+                 sink('requests',dict(at=now(),request_index=idx,request=copy.deepcopy(request)))
+                 begin=time.perf_counter()
+--- ../model2_mistral_tmpl_20261125/strategy_observed.py	2026-11-25 14:58:52.856809776 +0900
++++ strategy_observed.py	2026-11-25 16:06:12.169045882 +0900
+@@ -9,7 +9,7 @@
+ strongrule_c1_14b_20261123 (2026-11-23): copied from main_c1_14b_20261113 (after amendment 1). Changes: plan file EXPERIMENT_PLAN_S5H.json;
+ worker records harness_terminated / final_answer_source (S5h harness stop -> stop_reason HARNESS_TERMINATED); run/resume take a phase
+ ('trial' or 'main') and run only the plan units of that phase with RUN_STATE_<phase>.json and UNIT_LOG_<phase>.jsonl; required mock files.
+-model2_mistral_tmpl_20261125 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
++model2_glm47flash_20261125 (2026-11-25): copied from strongrule_c1_14b_20261123. Changes: model name/digest (support.MODEL_NAME/DIGEST);
+ phase is part of the unit directory and the results base (OUT/<phase>/<strategy>/<mode>/rep<k>/runs/<task>, OUT/results/<phase>/<strategy>/rep<k>) so that trial
+ and main units never share a directory; the driver stops after a unit whose timeout_flags.unit_flags is flagged (status stopped_timeout_flag); mock file list."""
+ import argparse
+--- ../model2_mistral_tmpl_20261125/support.py	2026-11-25 14:58:52.856809776 +0900
++++ support.py	2026-11-25 16:06:12.173046016 +0900
+@@ -12,8 +12,9 @@
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+-DIGEST='ba6d19d72f3874e6bcf717462d7f138b13b6df1f04b934b78c4a41e4bc18bfe0'   # model2_mistral_tmpl_20261125: mistral-small3.2-toolslast:24b-instruct-2506-q4_K_M
+-MODEL_NAME='mistral-small3.2-toolslast:24b-instruct-2506-q4_K_M'
++DIGEST='4475827791a269b02c8ec49b1c3bc1abb5846bacf3fae015b75d33986322d8f6'   # model2_glm47flash_20261125: glm-4.7-flash:q4_K_M
++MODEL_NAME='glm-4.7-flash:q4_K_M'
++REQUEST_EXTRA={'reasoning_effort':'none'}   # model2_glm47flash_20261125: 사용자 결정(2026-11-25) 추론 비활성화. Ollama v0.23.2 openai.go 625-653행: "none" → think=false
+ EXCLUDED={f'C1_task_{i:03d}' for i in range(1,19)}|{'C1_task_089'}
+ 
+ def now(): return datetime.now(timezone.utc).isoformat()
+@@ -25,7 +26,7 @@
+ def append(p,v):
+     with p.open('a') as f: f.write(json.dumps(v,ensure_ascii=False,allow_nan=False)+'\n')
+ def jsonl(p): return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+-PLAN_FILE='EXPERIMENT_PLAN_M2.json'         # model2_mistral_tmpl_20261125
++PLAN_FILE='EXPERIMENT_PLAN_M2.json'         # model2_glm47flash_20261125
+ def plan():
+     p=OUT/PLAN_FILE
+     assert sha(p)==(OUT/PLAN_FILE.replace('.json','.sha256')).read_text().strip()
+--- ../model2_mistral_tmpl_20261125/trial_gate.py	2026-11-25 14:59:25.337980592 +0900
++++ trial_gate.py	2026-11-25 16:06:12.169045882 +0900
+@@ -1,8 +1,8 @@
+-"""연결 검사(trial 12단위) 통과 판정과 소요 시간 계산 (model2_mistral_tmpl_20261125). 읽기 전용이며 모델·네트워크 호출은 없다.
++"""연결 검사(trial 12단위) 통과 판정과 소요 시간 계산 (model2_glm47flash_20261125). 읽기 전용이며 모델·네트워크 호출은 없다.
+ strongrule_c1_14b_20261123/trial_gate.py를 바탕으로, 계획 rules.trial_gate의 기준 1~6을 단위마다 검사한다.
+ 1 구조화된 tool_calls(content 안 도구 호출 문자열 없음)  2 arguments JSON 파싱  3 추론 필드 없음  4 judge 정상·원문 기록
+ 5 integrity.check 통과·outcome OK  6 timeout 표시 0건.
+-model2_mistral_tmpl_20261125: 기준 7(빈 응답 소진 1단위 이하), 8(시험 P0 공식 PASS 1단위 이상), 9(둘째 이후 요청 input_tokens ≥ 첫 요청) 추가(EXPERIMENT_DRAFT.md 2절). 그리고 warm-up 정상(문맥 32,768), 소요 시간(계획 estimate 규칙)이 24시간 이내.
++model2_glm47flash_20261125: 기준 7(빈 응답 소진 1단위 이하), 8(시험 P0 공식 PASS 1단위 이상), 9(둘째 이후 요청 input_tokens ≥ 첫 요청) 추가(EXPERIMENT_DRAFT.md 2절). 그리고 warm-up 정상(문맥 32,768), 소요 시간(계획 estimate 규칙)이 24시간 이내.
+ TRIAL_GATE.json을 쓴다. 모두 통과하면 exit 0, 아니면 exit 1(실행 스크립트는 exit 1이면 P0_baseline·main을 시작하지 않는다)."""
+ import base64
+ import hashlib
+--- ../model2_mistral_tmpl_20261125/warmup.py	2026-11-25 14:58:52.856809776 +0900
++++ warmup.py	2026-11-25 16:06:12.169045882 +0900
+@@ -1,4 +1,4 @@
+-"""model2_mistral_tmpl_20261125: confirm_c1_32b_20261116/warmup.py 복사본. 모델 이름·계획 파일만 MODEL_NAME/PLAN_FILE로 바꿨다(trial 직전, P0_baseline 직전).
++"""model2_glm47flash_20261125: confirm_c1_32b_20261116/warmup.py 복사본. 모델 이름·계획 파일만 MODEL_NAME/PLAN_FILE로 바꿨다(trial 직전, P0_baseline 직전).
+ warm-up 1회(로드 전용) (2026-11-17, 사용자 승인 1안의 1항; 이번 32B 실험에 한해 허용).
+ 본실행 시작 직전과 resume 직전에 한 번씩 실행한다:
+   1) 서버 확인(동결된 PID·GPU·model digest; strategy_observed.server_check와 같은 함수). GPU 메모리는 실행 스크립트가 이 전후로 WARMUP_GPU.log에 기록한다

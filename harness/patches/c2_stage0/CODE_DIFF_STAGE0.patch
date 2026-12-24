@@ -1,0 +1,121 @@
+--- <DATA_DIR>/strongrule_c1_14b_20261123/support.py	2026-11-23 20:38:14.844758036 +0900
++++ support.py	2026-12-04 22:19:51.578697881 +0900
+@@ -8,7 +8,7 @@
+ from datetime import datetime, timezone
+ 
+ OUT=Path(__file__).resolve().parent
+-ROOT=OUT.parent
++ROOT=Path('<DATA_DIR>').resolve()   # c2_e2_20261204: 하위 폴더라 고정 경로
+ REPO=ROOT/'ToolMaze'
+ PILOT=ROOT/'p0_pilot_20261111'
+ COMMIT='f8620d841b67a72ac921caee9df87af6ab9befbb'
+--- <DATA_DIR>/strongrule_c1_14b_20261123/strategies.py	2026-11-23 20:41:38.305627677 +0900
++++ strategies.py	2026-12-04 22:19:51.578697881 +0900
+@@ -22,8 +22,8 @@
+ import copy
+ import json
+ 
+-STRATEGIES=['S0a','S0b','S1','S2','S3','S4','S1h','S2h','S3h','S4h','S5h']
+-def base(strategy):return 'S2' if strategy=='S5h' else strategy[:-1] if strategy.endswith('h') else strategy    # S1h->S1 ... (behaviour); S5h behaves as S2 until the stop
++STRATEGIES=['S0a','S0b','S1','S2','S3','S4','S1h','S2h','S3h','S4h','S5h','S6h']
++def base(strategy):return 'S2' if strategy in ('S5h','S6h') else strategy[:-1] if strategy.endswith('h') else strategy    # S1h->S1 ... (behaviour); S5h behaves as S2 until the stop
+ def official_prompt(strategy):return strategy=='S0a' or strategy.endswith('h')     # P1/P2 system prompt = official perturbation prompt
+ MAX_AUTO_RETRIES={'S1':3,'S2':1}
+ NOTE_PREFIX='[HARNESS NOTE]'
+@@ -33,6 +33,7 @@
+ T_S2=('[HARNESS NOTE] The first attempt of this call returned an error. The harness automatically retried the same call '
+       '(same tool name and arguments) once. The result above is from the retry.')
+ T_S2_FAILED='This call has failed 2 consecutive times.'
++T_S6_GUIDE='If another available tool can accomplish the same step, switch to it; if none can, stop and report the failure.'   # c2_e2_20261204: S6h = S2h + 이 문장(재시도도 실패했을 때만, 노트 끝 새 줄)
+ T_S3="[HARNESS NOTE] History of calls to tool '{name}' in this task ({n} call(s) so far):"
+ T_S3_OK='- call {i}: success'
+ T_S3_ERR='- call {i}: error: {text}'
+@@ -66,6 +67,7 @@
+             if not official_prompt(strategy):self.force_p0_prompt=True     # official attribute; prompt text itself untouched
+             self.pending_retries=None                         # set by StrategyEngine for the call being delivered
+             self.tool_history={}                              # tool name -> results of model-issued calls (S3/S4)
++            self.round_no=0                                   # c2_e2_20261204: 모델 호출 라운드(step 횟수)
+             self.harness_stop=None                            # S5h: fixed final answer after a failed automatic retry
+         def build_note(self,tool_name,first,retries,final):
+             s=base(self.strategy)
+@@ -73,7 +75,7 @@
+                 attempts=[first]+[r['result'] for r in retries]
+                 return '\n'.join([T_S1.format(k=len(retries))]+[T_S1_LINE.format(i=i,result=jd(a)) for i,a in enumerate(attempts,1)])
+             if s=='S2' and retries:
+-                return T_S2+('\n'+T_S2_FAILED if is_error(final) else '')
++                return T_S2+('\n'+T_S2_FAILED+('\n'+T_S6_GUIDE if self.strategy=='S6h' else '') if is_error(final) else '')
+             if s in ('S3','S4') and is_error(first):
+                 hist=self.tool_history.get(tool_name,[])
+                 lines=[T_S3.format(name=tool_name,n=len(hist))]+[T_S3_ERR.format(i=i,text=error_text(h)) if is_error(h) else T_S3_OK.format(i=i) for i,h in enumerate(hist,1)]
+@@ -95,6 +97,9 @@
+                 sink('delivered_tool_messages',dict(strategy=self.strategy,tool=tool_name,tool_call_id=msg.get('tool_call_id'),
+                      first_result=result,delivered_result=delivered,body=body,note=note,content=msg['content'],
+                      auto_retries=len(retries or [])))
++            if self.strategy=='S6h' and note and T_S6_GUIDE in note:          # 안내가 처음 보이는 라운드 = 다음 모델 호출
++                sink('s6h_guidance',dict(strategy=self.strategy,tool=tool_name,tool_call_id=self.messages[-1].get('tool_call_id'),
++                     failed_round=self.round_no,exposed_round=self.round_no+1))
+             if self.strategy=='S5h' and retries and is_error(final):       # S5h only: retry failed too -> harness ends the episode
+                 self.harness_stop=T_S5_STOP.format(tool_name=tool_name,error=error_text(final))
+                 sink('harness_termination',dict(strategy=self.strategy,tool=tool_name,tool_call_id=self.messages[-1].get('tool_call_id'),
+@@ -103,6 +108,7 @@
+             if self.harness_stop is not None:                  # S5h: no model call; fixed final answer from the harness
+                 from evaluation.agents.base_agent import AgentAction
+                 return AgentAction(type='final_answer',content=self.harness_stop)
++            self.round_no+=1
+             return super().step(user_message=user_message)
+ 
+     class StrategyEngine(ExecutionEngine):
+--- <DATA_DIR>/strongrule_c1_14b_20261123/strategy_observed.py	2026-11-23 20:38:25.865247818 +0900
++++ strategy_observed.py	2026-12-04 22:19:51.578697881 +0900
+@@ -105,7 +105,7 @@
+         sys.path.insert(0,str(REPO));install_execution_observer(sink,st)
+         from evaluation.utils import ResultSaver
+         from evaluation.core import JudgeSystem
+-        saver=ResultSaver(base_dir=str(results_base(strategy,rep)),model=MODEL,agent_type='fc',task_category='c1')
++        saver=ResultSaver(base_dir=str(results_base(strategy,rep)),model=MODEL,agent_type='fc',task_category=task.get('complexity','C1').lower())
+         assert not saver.inference_exists(tid,mode)
+         if strategy=='S0a':
+             from evaluation.scripts.run_eval import evaluate_single_task
+--- <DATA_DIR>/strongrule_c1_14b_20261123/integrity.py	2026-11-23 20:38:47.870222209 +0900
++++ integrity.py	2026-12-04 22:19:51.578697881 +0900
+@@ -133,6 +133,25 @@
+     last_needs=[d for d in dl if d['tool_call_id'] not in wire_tools]
+     if len(last_needs)>1:f.append('more than one delivered message never sent to the model')
+     f+=s5h_checks(dest,strategy,run,trace,led,dl,wire_tools)
++    f+=s6h_checks(dest,strategy,dl,wire)
++    return f
++
++def s6h_checks(dest,strategy,dl,wire):
++    """c2_e2_20261204: S6h 안내 문장은 자동 재시도도 실패한 전달 메시지의 노트 끝에만 있고, 다른 곳(성공한 재시도, 다른 조건, 그 이전 요청)에는 없다."""
++    f=[];G=STR.T_S6_GUIDE;recs=jsonl(dest/'s6h_guidance.jsonl')
++    want=[d['tool_call_id'] for d in dl if strategy=='S6h' and d['auto_retries']>0 and STR.is_error(d['delivered_result'])]
++    for i,d in enumerate(dl):
++        exp=STR.T_S2+('\n'+STR.T_S2_FAILED+('\n'+G if strategy=='S6h' else '') if STR.is_error(d['delivered_result']) else '') if d['auto_retries'] else None
++        if strategy in ('S2h','S5h','S6h') and d['note']!=exp:f.append(f'delivered[{i}] note text differs from the template')
++        if (G in (d['content'] or ''))!=(d['tool_call_id'] in want):f.append(f'delivered[{i}] S6h guidance exposure rule')
++    if [r['tool_call_id'] for r in recs]!=want:f.append('s6h_guidance.jsonl differs from failed retries')
++    first={}
++    for n,b in enumerate(wire,1):
++        for m in b['messages']:
++            if m.get('role')=='tool' and G in str(m.get('content')):
++                first.setdefault(m['tool_call_id'],n)
++                if m['tool_call_id'] not in want:f.append('S6h guidance sent on an unexpected tool message')
++            elif m.get('role') in ('system','user') and G in str(m.get('content')):f.append('S6h guidance in a system/user message')
+     return f
+ 
+ def s5h_checks(dest,strategy,run,trace,led,dl,wire_tools):
+--- <DATA_DIR>/strongrule_c1_14b_20261123/local_config.json	2026-11-23 20:41:05.500219814 +0900
++++ local_config.json	2026-12-04 22:19:51.578697881 +0900
+@@ -20,9 +20,9 @@
+     "max_tool_calls": 25
+   },
+   "data": {
+-    "task_dir": "<DATA_DIR>/strongrule_c1_14b_20261123/data/c1",
+-    "output_dir": "<DATA_DIR>/strongrule_c1_14b_20261123/results",
+-    "task_category": "c1",
++    "task_dir": "<DATA_DIR>/c2_survey_20261124/data/perturbed_tasks/c2",
++    "output_dir": "<DATA_DIR>/c2_e2_20261204/stage0/results",
++    "task_category": "c2",
+     "tools_dir": "<DATA_DIR>/ToolMaze/tools",
+     "template_dir": "<DATA_DIR>/ToolMaze/data/templates"
+   },
